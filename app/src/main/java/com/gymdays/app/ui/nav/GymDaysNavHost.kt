@@ -1,12 +1,10 @@
 package com.gymdays.app.ui.nav
 
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -21,7 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -29,6 +27,8 @@ import androidx.navigation.compose.rememberNavController
 import com.gymdays.app.R
 import com.gymdays.app.ui.onboarding.OnboardingScreen
 import com.gymdays.app.ui.onboarding.OnboardingViewModel
+import com.gymdays.app.ui.today.TodayScreen
+import com.gymdays.app.ui.today.TodayViewModel
 
 object Routes {
     const val TODAY = "today"
@@ -107,21 +107,11 @@ fun GymDaysNavHost(onboarding: OnboardingViewModel) {
                 OnboardingScreen(busy, showError, onboarding::start)
             }
             composable(Routes.TODAY) {
-                val active by onboarding.active.collectAsState(initial = null)
-                LazyColumn(Modifier.padding(16.dp)) {
-                    active?.let { routine ->
-                        item { Text(routine.routine.name) }
-                        items(routine.days, key = { it.day.id }) { day ->
-                            Card(Modifier.padding(vertical = 6.dp)) {
-                                Column(Modifier.padding(16.dp)) {
-                                    Text(day.day.name)
-                                    day.day.focus?.let { Text(it) }
-                                }
-                            }
-                        }
-                    }
-                }
+                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                val vm: TodayViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                TodayScreen(vm, { day, date -> controller.navigate(Routes.session(day, date)) }, { controller.navigate(Routes.ROUTINES) })
             }
+            composable("session/{dayId}/{date}") { Text("Workout session") }
             tabs.filter { it.route != Routes.TODAY }.forEach { tab ->
                 composable(tab.route) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
