@@ -12,6 +12,15 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface RoutineDao {
+    @Query("DELETE FROM routine_exercise")
+    suspend fun deleteAllRoutineExercises()
+
+    @Query("DELETE FROM routine_day")
+    suspend fun deleteAllDays()
+
+    @Query("DELETE FROM routine")
+    suspend fun deleteAllRoutines()
+
     @Query("SELECT * FROM routine_exercise")
     suspend fun allRoutineExerciseRows(): List<RoutineExerciseEntity>
 

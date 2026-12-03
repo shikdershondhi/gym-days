@@ -8,6 +8,9 @@ import com.gymdays.app.data.db.entities.ExerciseEntity
 
 @Dao
 interface ExerciseDao {
+    @Query("DELETE FROM exercise")
+    suspend fun deleteAll()
+
     @Query("SELECT * FROM exercise")
     suspend fun allExerciseRows(): List<ExerciseEntity>
 

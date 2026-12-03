@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BodyWeightDao {
+    @Query("DELETE FROM body_weight")
+    suspend fun deleteAll()
+
     @Upsert
     suspend fun upsert(value: BodyWeightEntity)
 

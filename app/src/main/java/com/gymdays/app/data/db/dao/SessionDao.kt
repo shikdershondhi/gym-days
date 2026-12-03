@@ -14,6 +14,12 @@ import java.time.LocalDate
 
 @Dao
 interface SessionDao {
+    @Query("DELETE FROM session_entry")
+    suspend fun deleteAllEntries()
+
+    @Query("DELETE FROM session")
+    suspend fun deleteAllSessions()
+
     @Query("SELECT * FROM session")
     suspend fun allSessionRows(): List<SessionEntity>
 

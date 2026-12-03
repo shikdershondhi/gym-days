@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CycleDao {
+    @Query("DELETE FROM cycle")
+    suspend fun deleteAll()
+
     @Query("SELECT * FROM cycle")
     suspend fun allCycleRows(): List<CycleEntity>
 

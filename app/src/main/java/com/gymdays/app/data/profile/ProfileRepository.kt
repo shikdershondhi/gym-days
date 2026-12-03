@@ -68,6 +68,26 @@ class ProfileRepository
             }
         }
 
+        /**
+         * Backup restore: one DataStore edit that writes only the five profile fields.
+         * `onboarded` and the built-in seed flag are deliberately left alone.
+         */
+        suspend fun restoreFields(
+            displayName: String,
+            photoPath: String?,
+            heightCm: Int?,
+            unit: WeightUnit,
+            gymName: String?,
+        ) {
+            store.edit { p ->
+                p[name] = displayName.trim().take(40)
+                p[this.unit] = unit.name
+                if (photoPath == null) p.remove(photo) else p[photo] = photoPath
+                if (heightCm == null) p.remove(height) else p[height] = heightCm
+                if (gymName == null) p.remove(gym) else p[gym] = gymName
+            }
+        }
+
         override suspend fun isSeeded() = store.data.first()[seeded] ?: false
 
         override suspend fun markSeeded() {

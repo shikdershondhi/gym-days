@@ -1,0 +1,488 @@
+package com.gymdays.app.data.io
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import com.gymdays.app.data.db.entities.ExerciseSource
+import com.gymdays.app.data.profile.ProfileRepository
+import com.gymdays.app.data.profile.profileStore
+import com.gymdays.app.data.repo.RepoFixture
+import com.gymdays.app.data.repo.RoutineWithDays
+import com.gymdays.app.domain.ImageUrlPolicy
+import com.gymdays.app.domain.WeightUnit
+import com.gymdays.app.domain.YouTubeLinks
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.util.zip.ZipFile
+
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+class ImportServiceTest : RepoFixture() {
+    @get:Rule val temp = TemporaryFolder()
+    private val context: Context get() = RuntimeEnvironment.getApplication()
+    private val profile get() = ProfileRepository(context.profileStore, db)
+    private val writer get() = GymDaysWriter(db, profile, context)
+    private val service get() = service(profile)
+    private val importRoot get() = File(context.cacheDir, "import")
+    private val mediaRoot get() = File(context.filesDir, "media")
+
+    private fun service(repo: ProfileRepository) = ImportService(db, routines, repo, GymDaysReader(), clock, context)
+
+    private var counter = 0
+
+    private suspend fun preview(
+        bytes: ByteArray,
+        svc: ImportService = service,
+    ): ReadResult {
+        val uri = Uri.parse("content://test.provider/doc${counter++}")
+        shadowOf(context.contentResolver).registerInputStream(uri, ByteArrayInputStream(bytes))
+        return svc.preview(uri)
+    }
+
+    private fun png(): ByteArray =
+        ByteArrayOutputStream()
+            .also { Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+            .toByteArray()
+
+    private fun entriesOf(file: File): ByteArray =
+        ZipFile(file).use { zip ->
+            ZipFixture.zip(
+                *zip
+                    .entries()
+                    .asSequence()
+                    .map { it.name to zip.getInputStream(it).readBytes() }
+                    .toList()
+                    .toTypedArray(),
+            )
+        }
+
+    private suspend fun counts() =
+        listOf(
+            db.exerciseDao().allExerciseRows().size,
+            db
+                .routineDao()
+                .observeRoutines()
+                .first()
+                .size,
+            db.routineDao().allRoutineDayRows().size,
+            db.routineDao().allRoutineExerciseRows().size,
+            db.cycleDao().allCycleRows().size,
+            db.sessionDao().allSessionRows().size,
+            db.sessionDao().allSessionEntryRows().size,
+            db.weekNoteDao().allWeekNoteRows().size,
+            db
+                .bodyWeightDao()
+                .observeAll()
+                .first()
+                .size,
+        )
+
+    private fun failOnInsert(table: String) {
+        db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail_$table BEFORE INSERT ON $table BEGIN SELECT RAISE(ABORT, 'boom'); END")
+    }
+
+    private fun assertBoom(failure: Throwable) =
+        assertTrue(
+            "failed for the injected reason: $failure",
+            generateSequence(failure) { it.cause }.any { it.message.orEmpty().contains("boom") },
+        )
+
+    private fun mediaFiles() = mediaRoot.listFiles().orEmpty().toList()
+
+    private fun shape(r: RoutineWithDays) =
+        r.days.map { d ->
+            d.exercises.map {
+                listOf(
+                    it.exercise.name,
+                    it.routineExercise.sets,
+                    it.routineExercise.reps,
+                    it.routineExercise.repsText,
+                    it.routineExercise.note,
+                    it.exercise.videoUrl,
+                    it.exercise.videoStartSeconds,
+                    it.exercise.cues,
+                )
+            }
+        }
+
+    @Test fun roundTripRoutineEqualsOriginal() =
+        runBlocking {
+            exercises.setVideo(exercise, YouTubeLinks.parse("https://youtu.be/abcdefghijk?t=30"))
+            routines.updateRoutineExercise(slot, 4, null, "AMRAP", "slow down")
+            val second = routines.addDay(routine, "Day B", "Pull")
+            routines.addExercise(second, exercises.createCustom("Row", listOf("squeeze"), emptyList(), null), 3, 10, null)
+            val original = routines.observe(routine).first()!!
+
+            val read = preview(entriesOf(writer.exportRoutine(routine, temp.root))) as ReadResult.Routine
+            val newId = service.importRoutine(read)
+            val imported = routines.observe(newId).first()!!
+
+            assertNotEquals(routine, newId)
+            assertEquals(false, imported.routine.isActive)
+            assertEquals(null, imported.routine.builtInKey)
+            assertEquals(original.days.map { it.day.name to it.day.focus }, imported.days.map { it.day.name to it.day.focus })
+            assertEquals(
+                emptySet<String>(),
+                original.days
+                    .map { it.day.id }
+                    .toSet()
+                    .intersect(imported.days.map { it.day.id }.toSet()),
+            )
+            assertEquals(shape(original), shape(imported))
+            assertEquals(original.routine.cycleWeeks, imported.routine.cycleWeeks)
+            assertEquals(original.routine.description, imported.routine.description)
+        }
+
+    @Test fun importSameFileTwiceAddsSuffix() =
+        runBlocking {
+            routines.rename(routine, "Leg Day")
+            val bytes = entriesOf(writer.exportRoutine(routine, temp.root))
+            routines.delete(routine)
+            val first = service.importRoutine(preview(bytes) as ReadResult.Routine)
+            val second = service.importRoutine(preview(bytes) as ReadResult.Routine)
+            assertEquals(
+                "Leg Day",
+                routines
+                    .observe(first)
+                    .first()!!
+                    .routine.name,
+            )
+            assertEquals(
+                "Leg Day (2)",
+                routines
+                    .observe(second)
+                    .first()!!
+                    .routine.name,
+            )
+        }
+
+    @Test fun importNeverModifiesExistingRoutines() =
+        runBlocking {
+            val before = routines.observe(routine).first()
+            val rows = db.exerciseDao().allExerciseRows()
+            val bytes = entriesOf(writer.exportRoutine(routine, temp.root))
+            service.importRoutine(preview(bytes) as ReadResult.Routine)
+            assertEquals(before, routines.observe(routine).first())
+            assertTrue(db.exerciseDao().allExerciseRows().containsAll(rows))
+        }
+
+    @Test fun catalogRowIsReusedAndVideoFilledOnlyWhenMissing() =
+        runBlocking {
+            db.exerciseDao().upsert(db.exerciseDao().byId(exercise)!!.copy(libraryId = "Curl_Lib", source = ExerciseSource.LIBRARY))
+            val withVideo = ZipFixture.exercise(libraryId = "Curl_Lib", videoUrl = "https://youtu.be/abcdefghijk")
+            val zip = ZipFixture.routineZip(ZipFixture.routine(exercises = listOf(withVideo)))
+            val id = service.importRoutine(preview(zip) as ReadResult.Routine)
+            assertEquals(1, db.exerciseDao().allExerciseRows().size)
+            assertEquals(
+                exercise,
+                routines
+                    .observe(id)
+                    .first()!!
+                    .days
+                    .single()
+                    .exercises
+                    .single()
+                    .exercise.id,
+            )
+            assertEquals("https://www.youtube.com/watch?v=abcdefghijk", db.exerciseDao().byId(exercise)!!.videoUrl)
+
+            val other = ZipFixture.exercise(libraryId = "Curl_Lib", videoUrl = "https://youtu.be/zzzzzzzzzzz")
+            service.importRoutine(preview(ZipFixture.routineZip(ZipFixture.routine(exercises = listOf(other)))) as ReadResult.Routine)
+            assertEquals("https://www.youtube.com/watch?v=abcdefghijk", db.exerciseDao().byId(exercise)!!.videoUrl)
+        }
+
+    @Test fun newExercisesGetNewIdsAndSafeSource() =
+        runBlocking {
+            val x = ZipFixture.exercise(id = "e1").copy(source = "BUILTIN")
+            val id = service.importRoutine(preview(ZipFixture.routineZip(ZipFixture.routine(exercises = listOf(x)))) as ReadResult.Routine)
+            val row =
+                routines
+                    .observe(id)
+                    .first()!!
+                    .days
+                    .single()
+                    .exercises
+                    .single()
+                    .exercise
+            assertNotEquals("e1", row.id)
+            assertEquals(ExerciseSource.CUSTOM, row.source)
+        }
+
+    @Test fun mediaIsReencoded() =
+        runBlocking {
+            val original = png()
+            val file = ZipFixture.routine(exercises = listOf(ZipFixture.exercise(imageRefs = listOf(ZipFixture.PHOTO))))
+            val read = preview(ZipFixture.routineZip(file, mapOf(ZipFixture.PHOTO to original))) as ReadResult.Routine
+            val id = service.importRoutine(read)
+            val ref =
+                routines
+                    .observe(id)
+                    .first()!!
+                    .days
+                    .single()
+                    .exercises
+                    .single()
+                    .exercise.imageRefs
+                    .single()
+            assertTrue(ImageUrlPolicy.isLocalPhoto(ref))
+            assertNotEquals(ZipFixture.PHOTO, ref)
+            val bytes = File(context.filesDir, ref).readBytes()
+            assertFalse(bytes.contentEquals(original))
+            assertEquals(0xff, bytes[0].toInt() and 0xff)
+            assertNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+        }
+
+    @Test fun undecodableMediaIsDroppedNotCopied() =
+        runBlocking {
+            val file = ZipFixture.routine(exercises = listOf(ZipFixture.exercise(imageRefs = listOf(ZipFixture.PHOTO))))
+            val read = preview(ZipFixture.routineZip(file, mapOf(ZipFixture.PHOTO to byteArrayOf(1, 2, 3, 4)))) as ReadResult.Routine
+            val id = service.importRoutine(read)
+            assertEquals(
+                emptyList<String>(),
+                routines
+                    .observe(id)
+                    .first()!!
+                    .days
+                    .single()
+                    .exercises
+                    .single()
+                    .exercise.imageRefs,
+            )
+            assertTrue(mediaFiles().isEmpty())
+        }
+
+    @Test fun failedImportLeavesDbUnchanged() =
+        runBlocking {
+            val file = ZipFixture.routine(exercises = listOf(ZipFixture.exercise(imageRefs = listOf(ZipFixture.PHOTO))))
+            val read = preview(ZipFixture.routineZip(file, mapOf(ZipFixture.PHOTO to png()))) as ReadResult.Routine
+            val before = counts()
+            failOnInsert("routine_day")
+            try {
+                service.importRoutine(read)
+                fail("expected the import to fail")
+            } catch (failure: Exception) {
+                assertBoom(failure)
+            }
+            assertEquals(before, counts())
+            assertTrue("new photos are cleaned up", mediaFiles().isEmpty())
+            assertTrue("work dir is cleaned up", importRoot.listFiles().orEmpty().isEmpty())
+        }
+
+    @Test fun workDirIsRemovedAfterImportAndOnRejection() =
+        runBlocking {
+            assertTrue(preview("junk".toByteArray()) is ReadResult.Rejected)
+            assertTrue(importRoot.listFiles().orEmpty().isEmpty())
+            service.importRoutine(preview(ZipFixture.routineZip()) as ReadResult.Routine)
+            assertTrue(importRoot.listFiles().orEmpty().isEmpty())
+            val kept = preview(ZipFixture.routineZip()) as ReadResult.Routine
+            assertTrue(importRoot.listFiles().orEmpty().isNotEmpty())
+            service.discard(kept)
+            assertTrue(importRoot.listFiles().orEmpty().isEmpty())
+        }
+
+    @Test fun nonContentSchemesAreNeverOpened() =
+        runBlocking {
+            for (raw in listOf("file:///sdcard/x.gymdays", "http://example.com/x.gymdays", "android.resource://x/1")) {
+                assertEquals(ReadResult.Rejected(ImportError.NOT_GYMDAYS), service.preview(Uri.parse(raw)))
+            }
+        }
+
+    @Test fun unreadableContentUriIsRejectedNotThrown() =
+        runBlocking {
+            assertEquals(ReadResult.Rejected(ImportError.CORRUPT), service.preview(Uri.parse("content://missing.provider/none")))
+        }
+
+    @Test fun restoreReplacesAllData() =
+        runBlocking {
+            start()
+            val read = preview(ZipFixture.backupZip()) as ReadResult.Backup
+            service.restoreBackup(read)
+            assertEquals(
+                listOf("r1"),
+                db
+                    .routineDao()
+                    .observeRoutines()
+                    .first()
+                    .map { it.id },
+            )
+            assertEquals(listOf("e1"), db.exerciseDao().allExerciseRows().map { it.id })
+            assertEquals(listOf("se1"), db.sessionDao().allSessionRows().map { it.id })
+            assertEquals(listOf("en1"), db.sessionDao().allSessionEntryRows().map { it.id })
+            assertEquals(1, db.weekNoteDao().allWeekNoteRows().size)
+            assertEquals(1, db.cycleDao().allCycleRows().size)
+            assertEquals(
+                1,
+                db
+                    .bodyWeightDao()
+                    .observeAll()
+                    .first()
+                    .size,
+            )
+            assertEquals(listOf("s1"), db.routineDao().allRoutineExerciseRows().map { it.id })
+            val p = profile.profile.first()
+            assertEquals("Test User", p.displayName)
+            assertEquals(WeightUnit.LB, p.unit)
+            assertEquals("Test Gym", p.gymName)
+            assertEquals(180, p.heightCm)
+        }
+
+    @Test fun backupRoundTripRestoresSessionsAndPhotos() =
+        runBlocking {
+            val ref = "media/00000000-0000-4000-8000-0000000000aa.jpg"
+            File(context.filesDir, ref).apply { parentFile!!.mkdirs() }.writeBytes(png())
+            db.exerciseDao().upsert(db.exerciseDao().byId(exercise)!!.copy(imageRefs = listOf(ref)))
+            val session = start()
+            profile.logBodyWeight(date, 81.5)
+            val bytes = entriesOf(writer.exportBackup(temp.root))
+            routines.delete(routine)
+            routines.create("Something else")
+            service.restoreBackup(preview(bytes) as ReadResult.Backup)
+            assertEquals(
+                listOf(routine),
+                db
+                    .routineDao()
+                    .observeRoutines()
+                    .first()
+                    .map { it.id },
+            )
+            assertEquals(
+                session,
+                db
+                    .sessionDao()
+                    .allSessionRows()
+                    .single()
+                    .id,
+            )
+            assertEquals(1, db.sessionDao().allSessionEntryRows().size)
+            val restoredRef =
+                db
+                    .exerciseDao()
+                    .byId(exercise)!!
+                    .imageRefs
+                    .single()
+            assertTrue(ImageUrlPolicy.isLocalPhoto(restoredRef))
+            assertTrue(File(context.filesDir, restoredRef).isFile)
+        }
+
+    @Test fun failedRestoreLeavesDbUnchanged() =
+        runBlocking {
+            start()
+            val file =
+                ZipFixture.backup().let {
+                    it.copy(
+                        exercises =
+                            it.exercises.map { x ->
+                                x.copy(imageRefs = listOf(ZipFixture.PHOTO))
+                            },
+                    )
+                }
+            val read = preview(ZipFixture.backupZip(file, mapOf(ZipFixture.PHOTO to png()))) as ReadResult.Backup
+            val before = counts()
+            val routinesBefore = db.routineDao().observeRoutines().first()
+            val profileBefore = profile.profile.first()
+            failOnInsert("session_entry")
+            try {
+                service.restoreBackup(read)
+                fail("expected the restore to fail")
+            } catch (failure: Exception) {
+                assertBoom(failure)
+            }
+            assertEquals(before, counts())
+            assertEquals(routinesBefore, db.routineDao().observeRoutines().first())
+            assertEquals(profileBefore, profile.profile.first())
+            assertTrue("newly written photos are cleaned up", mediaFiles().isEmpty())
+        }
+
+    @Test fun failedRestoreLateInTransactionStillRollsBackClearedRows() =
+        runBlocking {
+            val before = counts()
+            failOnInsert("body_weight")
+            val read = preview(ZipFixture.backupZip()) as ReadResult.Backup
+            try {
+                service.restoreBackup(read)
+                fail("expected the restore to fail")
+            } catch (failure: Exception) {
+                assertBoom(failure)
+            }
+            assertEquals(before, counts())
+            assertEquals(
+                listOf(routine),
+                db
+                    .routineDao()
+                    .observeRoutines()
+                    .first()
+                    .map { it.id },
+            )
+        }
+
+    @Test fun restoreKeepsSeedAndOnboardedFlags() =
+        runBlocking {
+            profile.update { it.copy(onboarded = true) }
+            profile.markSeeded()
+            val read = preview(ZipFixture.backupZip()) as ReadResult.Backup // the backup says onboarded = false
+            service.restoreBackup(read)
+            assertTrue(profile.profile.first().onboarded)
+            assertTrue(profile.isSeeded())
+            assertEquals("Test User", profile.profile.first().displayName)
+        }
+
+    @Test fun restoreWithInvalidProfileWritesNothing() =
+        runBlocking {
+            val bad = ZipFixture.backup().let { it.copy(profile = it.profile.copy(unit = "STONE")) }
+            val read = ReadResult.Backup(Manifest(FORMAT, FORMAT_VERSION, Kind.backup, "1", "now"), bad, File(temp.root, "none/media"))
+            val before = counts()
+            try {
+                service.restoreBackup(read)
+                fail("expected the restore to be refused")
+            } catch (failure: ImportFailedException) {
+                assertEquals(ImportError.INVALID_CONTENT.message, failure.message)
+            }
+            assertEquals(before, counts())
+        }
+
+    @Test fun profileWriteFailureAfterCommitIsReportedReadably() =
+        runBlocking {
+            val broken =
+                object : DataStore<Preferences> {
+                    override val data = flowOf(emptyPreferences())
+
+                    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                        throw IOException("disk full")
+                }
+            val svc = service(ProfileRepository(broken, db))
+            val read = preview(ZipFixture.backupZip(), svc) as ReadResult.Backup
+            try {
+                svc.restoreBackup(read)
+                fail("expected a profile error")
+            } catch (failure: RestoreProfileException) {
+                assertTrue(failure.message!!.contains("profile could not be saved"))
+            }
+            assertEquals(
+                listOf("r1"),
+                db
+                    .routineDao()
+                    .observeRoutines()
+                    .first()
+                    .map { it.id },
+            )
+        }
+}

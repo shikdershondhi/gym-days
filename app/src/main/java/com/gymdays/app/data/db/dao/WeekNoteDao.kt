@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WeekNoteDao {
+    @Query("DELETE FROM week_note")
+    suspend fun deleteAll()
+
     @Query("SELECT * FROM week_note")
     suspend fun allWeekNoteRows(): List<WeekNoteEntity>
 
