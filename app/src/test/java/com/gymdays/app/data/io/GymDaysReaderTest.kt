@@ -1,6 +1,8 @@
 package com.gymdays.app.data.io
 
 import com.gymdays.app.data.io.ZipFixture.PHOTO
+import com.gymdays.app.domain.GridBuilder
+import com.gymdays.app.domain.GridSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -12,6 +14,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
 import java.io.SequenceInputStream
+import java.time.LocalDate
 import java.util.Random
 
 class GymDaysReaderTest {
@@ -219,6 +222,140 @@ class GymDaysReaderTest {
     @Test fun validatorReportsNothingForValidFiles() {
         assertTrue(ImportValidator.validate(ZipFixture.routine()).isEmpty())
         assertTrue(ImportValidator.validate(ZipFixture.backup()).isEmpty())
+    }
+
+    private fun backupZipRejected(file: BackupFile) = rejected(ZipFixture.backupZip(file))
+
+    @Test fun rejectsDatesOutsideTheSupportedWindow() {
+        val ok = ZipFixture.backup()
+        val dates = listOf("+999999999-12-31", "2101-01-01", "1999-12-31", "-000001-01-01", "0000-01-01")
+        for (date in dates) {
+            assertEquals(date, ImportError.INVALID_CONTENT, backupZipRejected(ok.copy(bodyWeights = listOf(BodyWeightDto(date, 80.0)))))
+            assertEquals(
+                date,
+                ImportError.INVALID_CONTENT,
+                backupZipRejected(ok.copy(cycles = listOf(ok.cycles.single().copy(startDate = date)))),
+            )
+            assertEquals(
+                date,
+                ImportError.INVALID_CONTENT,
+                backupZipRejected(ok.copy(sessions = listOf(ok.sessions.single().copy(date = date)))),
+            )
+        }
+    }
+
+    @Test fun acceptsTheEdgesOfTheDateWindow() {
+        val ok = ZipFixture.backup()
+        val file = ok.copy(bodyWeights = listOf(BodyWeightDto("2000-01-01", 80.0), BodyWeightDto("2100-12-31", 81.0)))
+        assertTrue(ImportValidator.validate(file).isEmpty())
+    }
+
+    @Test fun inRangeExtremeStillBuildsABoundedGrid() {
+        val ok = ZipFixture.backup()
+        val start = LocalDate.of(2000, 1, 1)
+        val last = start.plusWeeks(519) // week index 520, the most the validator allows
+        val file =
+            ok.copy(
+                cycles = listOf(ok.cycles.single().copy(startDate = start.toString())),
+                sessions = listOf(ok.sessions.single().copy(date = last.toString())),
+            )
+        val result = read(ZipFixture.backupZip(file)) as ReadResult.Backup
+        val grid = GridBuilder.build(listOf("e1"), 8, start, listOf(GridSession("se1", last, 1, emptyMap())))
+        assertEquals(520, grid.columns)
+        assertEquals(1, result.file.sessions.size)
+        // One week further, or the far end of the window, is refused instead of producing thousands of columns.
+        for (date in listOf(start.plusWeeks(520).toString(), "2100-12-31")) {
+            assertEquals(
+                date,
+                ImportError.INVALID_CONTENT,
+                backupZipRejected(file.copy(sessions = listOf(file.sessions.single().copy(date = date)))),
+            )
+        }
+    }
+
+    @Test fun rejectsSessionBeforeItsCycleStarts() {
+        val ok = ZipFixture.backup()
+        val file = ok.copy(sessions = listOf(ok.sessions.single().copy(date = "2026-01-04")))
+        assertEquals(ImportError.INVALID_CONTENT, backupZipRejected(file))
+    }
+
+    @Test fun rejectsUnsafeIdsAndLibraryIds() {
+        val ok = ZipFixture.backup()
+        for (bad in listOf("a/b", "{id}", "a b", "a?x", "x".repeat(65), "..")) {
+            val renamed =
+                ok.copy(
+                    routines = listOf(ok.routines.single().copy(id = bad)),
+                    days = emptyList(),
+                    cycles = emptyList(),
+                    sessions = emptyList(),
+                    routineExercises = emptyList(),
+                    entries = emptyList(),
+                    weekNotes = emptyList(),
+                )
+            assertEquals(bad, ImportError.INVALID_CONTENT, backupZipRejected(renamed))
+            assertEquals(
+                bad,
+                ImportError.INVALID_CONTENT,
+                rejected(ZipFixture.routineZip(ZipFixture.routine(exercises = listOf(ZipFixture.exercise(libraryId = bad))))),
+            )
+        }
+        assertEquals(
+            ImportError.INVALID_CONTENT,
+            rejected(ZipFixture.routineZip(ZipFixture.routine(exercises = listOf(ZipFixture.exercise(id = "e/1"))))),
+        )
+        assertEquals(
+            ImportError.INVALID_CONTENT,
+            rejected(ZipFixture.routineZip(ZipFixture.routine(exercises = listOf(ZipFixture.exercise(id = "e{1}"))))),
+        )
+        // Library ids as shipped in the catalog (letters, digits, underscore, hyphen) are fine.
+        val good = ZipFixture.routine(exercises = listOf(ZipFixture.exercise(libraryId = "3_4_Sit-Up")))
+        assertTrue(ImportValidator.validate(good).isEmpty())
+    }
+
+    @Test fun rejectsBackupCrossReferenceErrors() {
+        val ok = ZipFixture.backup()
+        val bad =
+            listOf(
+                ok.copy(entries = listOf(ok.entries.single().copy(exerciseId = "ghost"))),
+                ok.copy(weekNotes = listOf(ok.weekNotes.single().copy(dayId = "ghost"))),
+                ok.copy(weekNotes = listOf(ok.weekNotes.single().copy(week = 0))),
+                ok.copy(weekNotes = listOf(ok.weekNotes.single().copy(week = 521))),
+                ok.copy(sessions = listOf(ok.sessions.single().copy(startedAt = 100, finishedAt = 99))),
+            )
+        bad.forEachIndexed { i, file -> assertEquals("case $i", ImportError.INVALID_CONTENT, backupZipRejected(file)) }
+        // Notes on columns past the cycle length are what the grid itself allows, so they stay valid.
+        val late = ok.copy(weekNotes = listOf(ok.weekNotes.single().copy(week = 12)))
+        assertTrue(ImportValidator.validate(late).isEmpty())
+        val equal = ok.copy(sessions = listOf(ok.sessions.single().copy(startedAt = 100, finishedAt = 100)))
+        assertTrue(ImportValidator.validate(equal).isEmpty())
+    }
+
+    @Test fun rejectsDeeplyNestedJsonWithoutCrashing() {
+        val depth = 200_000
+        val nested = "[".repeat(depth) + "]".repeat(depth)
+        val routine = ZipFixture.json.encodeToString(ZipFixture.routine()).removeSuffix("}") + ""","junk":$nested}"""
+        val bytes =
+            ZipFixture.zip("manifest.json" to ZipFixture.manifest().toByteArray(), "routine.json" to routine.toByteArray())
+        assertTrue(read(bytes) is ReadResult.Rejected)
+        val manifest = ZipFixture.manifest().removeSuffix("}") + ""","junk":$nested}"""
+        val inManifest = ZipFixture.zip("manifest.json" to manifest.toByteArray(), "routine.json" to "{}".toByteArray())
+        assertTrue(read(inManifest) is ReadResult.Rejected)
+    }
+
+    @Test fun rejectsHugeJsonArrays() {
+        val one = ZipFixture.json.encodeToString(ZipFixture.exercise())
+        val count = (9_000_000 / (one.length + 1))
+        val body = """{"routine":${ZipFixture.json.encodeToString(
+            ZipFixture.routine().routine,
+        )},"exercises":[${List(count) { one }.joinToString(",")}]}"""
+        assertTrue(body.length < 10 * 1024 * 1024)
+        val bytes = ZipFixture.zip("manifest.json" to ZipFixture.manifest().toByteArray(), "routine.json" to body.toByteArray())
+        assertTrue(read(bytes) is ReadResult.Rejected)
+        val numbers = """{"routine":${ZipFixture.json.encodeToString(
+            ZipFixture.routine().routine,
+        )},"exercises":[${"0,".repeat(4_000_000)}0]}"""
+        val bytes2 = ZipFixture.zip("manifest.json" to ZipFixture.manifest().toByteArray(), "routine.json" to numbers.toByteArray())
+        assertTrue(read(bytes2) is ReadResult.Rejected)
     }
 
     @Test fun rejectionRemovesWorkDir() {

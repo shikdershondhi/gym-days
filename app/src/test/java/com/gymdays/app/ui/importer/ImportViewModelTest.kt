@@ -2,6 +2,7 @@ package com.gymdays.app.ui.importer
 
 import android.content.Context
 import android.net.Uri
+import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import com.gymdays.app.data.io.ExportShare
 import com.gymdays.app.data.io.GymDaysReader
@@ -46,6 +47,21 @@ class ImportViewModelTest : RepoFixture() {
         return ImportViewModel(SavedStateHandle(args), service, ExportShare(GymDaysWriter(db, profile, context), context))
     }
 
+    /** `load()` runs in viewModelScope (Main), so the test thread must keep idling the main looper until it finishes. */
+    private fun settle(done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!done()) {
+            check(System.currentTimeMillis() < deadline) { "timed out waiting for the view model" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+    }
+
+    private fun ImportViewModel.loaded() {
+        load()
+        settle { state.value != ImportUiState.Loading }
+    }
+
     private suspend fun routineIds() =
         db
             .routineDao()
@@ -58,14 +74,14 @@ class ImportViewModelTest : RepoFixture() {
             val file = ZipFixture.routine(exercises = listOf(ZipFixture.exercise("e1"), ZipFixture.exercise("e2", "Row")))
             val vm = vm("content://test.provider/a", ZipFixture.routineZip(file))
             assertEquals(ImportUiState.Loading, vm.state.value)
-            vm.load()
+            vm.loaded()
             assertEquals(ImportUiState.RoutineReady("Leg Day", "Test Author", dayCount = 1, exerciseCount = 2), vm.state.value)
         }
 
     @Test fun rejectedShowsMessage() =
         runBlocking {
             val vm = vm("content://test.provider/b", "not a gym days file".toByteArray())
-            vm.load()
+            vm.loaded()
             assertEquals(ImportUiState.Rejected(ImportError.NOT_GYMDAYS.message), vm.state.value)
         }
 
@@ -73,7 +89,7 @@ class ImportViewModelTest : RepoFixture() {
         runBlocking {
             val bytes = ZipFixture.routineZip(manifest = ZipFixture.manifest(version = 2))
             val vm = vm("content://test.provider/c", bytes)
-            vm.load()
+            vm.loaded()
             assertEquals(ImportUiState.Rejected(ImportError.NEWER_VERSION.message), vm.state.value)
         }
 
@@ -81,7 +97,7 @@ class ImportViewModelTest : RepoFixture() {
         runBlocking {
             for (raw in listOf("file:///sdcard/x.gymdays", "http://example.com/x.gymdays")) {
                 val vm = vm(raw)
-                vm.load()
+                vm.loaded()
                 assertEquals(ImportUiState.Rejected(ImportError.NOT_GYMDAYS.message), vm.state.value)
             }
             assertTrue(importRoot.listFiles().orEmpty().isEmpty())
@@ -90,7 +106,7 @@ class ImportViewModelTest : RepoFixture() {
     @Test fun missingUriIsRejected() =
         runBlocking {
             val vm = vm(null)
-            vm.load()
+            vm.loaded()
             assertEquals(ImportUiState.Rejected(ImportError.NOT_GYMDAYS.message), vm.state.value)
         }
 
@@ -98,7 +114,7 @@ class ImportViewModelTest : RepoFixture() {
         runBlocking {
             val before = routineIds()
             val vm = vm("content://test.provider/d", ZipFixture.backupZip())
-            vm.load()
+            vm.loaded()
             val ready = vm.state.value as ImportUiState.BackupReady
             assertTrue("2026" in ready.date)
 
@@ -122,7 +138,7 @@ class ImportViewModelTest : RepoFixture() {
     @Test fun restoreCannotBeRequestedForARoutineFile() =
         runBlocking {
             val vm = vm("content://test.provider/e", ZipFixture.routineZip())
-            vm.load()
+            vm.loaded()
             vm.requestRestore()
             assertFalse(vm.confirmingRestore.value)
         }
@@ -130,7 +146,7 @@ class ImportViewModelTest : RepoFixture() {
     @Test fun confirmImportAddsTheRoutine() =
         runBlocking {
             val vm = vm("content://test.provider/f", ZipFixture.routineZip())
-            vm.load()
+            vm.loaded()
             vm.confirmImport()
             val done = vm.state.value as ImportUiState.Imported
             assertEquals(
@@ -146,7 +162,7 @@ class ImportViewModelTest : RepoFixture() {
     @Test fun failedImportShowsReadableMessage() =
         runBlocking {
             val vm = vm("content://test.provider/g", ZipFixture.routineZip())
-            vm.load()
+            vm.loaded()
             db.openHelper.writableDatabase.execSQL("CREATE TRIGGER nope BEFORE INSERT ON routine BEGIN SELECT RAISE(ABORT, 'boom'); END")
             val before = routineIds()
             vm.confirmImport()
@@ -157,10 +173,22 @@ class ImportViewModelTest : RepoFixture() {
     @Test fun closeDiscardsStagedFilesAndLoadIsIdempotent() =
         runBlocking {
             val vm = vm("content://test.provider/h", ZipFixture.routineZip())
-            vm.load()
-            vm.load()
+            vm.loaded()
+            vm.loaded()
             assertEquals(1, importRoot.listFiles().orEmpty().size)
             vm.close()
             assertTrue(importRoot.listFiles().orEmpty().isEmpty())
+        }
+
+    @Test fun secondLoadWhileOneIsRunningIsIgnored() =
+        runBlocking {
+            val vm = vm("content://test.provider/i", ZipFixture.routineZip())
+            vm.load()
+            vm.load() // the first has not finished; this must not start another preview
+            settle { vm.state.value != ImportUiState.Loading }
+            vm.load() // finished: ignored too
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1, importRoot.listFiles().orEmpty().size)
+            assertTrue(vm.state.value is ImportUiState.RoutineReady)
         }
 }

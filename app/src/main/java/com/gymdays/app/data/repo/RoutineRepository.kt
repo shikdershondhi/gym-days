@@ -12,6 +12,8 @@ import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
 
+private const val MAX_NAME_LENGTH = 100
+
 class RoutineRepository
     @Inject
     constructor(
@@ -45,7 +47,12 @@ class RoutineRepository
         suspend fun uniqueName(base: String): String {
             val names = observeAll().first().map { it.name }.toSet()
             if (base !in names) return base
-            return generateSequence(2) { it + 1 }.map { "$base ($it)" }.first { it !in names }
+            // Suffixed names stay within the 100-character name limit the import validator enforces.
+            return generateSequence(2) { it + 1 }
+                .map { n ->
+                    val suffix = " ($n)"
+                    base.take(MAX_NAME_LENGTH - suffix.length) + suffix
+                }.first { it !in names }
         }
 
         suspend fun create(name: String): String =

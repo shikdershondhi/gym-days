@@ -74,9 +74,25 @@ class ImportViewModel
         val confirmingRestore: StateFlow<Boolean> = confirming.asStateFlow()
         private var staged: ReadResult? = null
 
-        /** Reads and validates the document once; later calls (recomposition, rotation) are no-ops. */
-        suspend fun load() {
-            if (staged != null || current.value != ImportUiState.Loading) return
+        private var loading = false
+
+        /**
+         * Reads and validates the document once, in the ViewModel's scope so leaving composition cannot cancel it half way.
+         * Calls while a load is running, or after one finished (recomposition, rotation), are ignored.
+         */
+        fun load() {
+            if (loading || staged != null || current.value != ImportUiState.Loading) return
+            loading = true
+            viewModelScope.launch {
+                try {
+                    loadNow()
+                } finally {
+                    loading = false
+                }
+            }
+        }
+
+        private suspend fun loadNow() {
             val source = uri
             if (source == null) {
                 current.value = ImportUiState.Rejected(ImportError.NOT_GYMDAYS.message)

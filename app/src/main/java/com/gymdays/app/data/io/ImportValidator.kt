@@ -2,6 +2,7 @@ package com.gymdays.app.data.io
 
 import com.gymdays.app.data.db.entities.ExerciseSource
 import com.gymdays.app.data.db.entities.WeightKind
+import com.gymdays.app.domain.CycleMath
 import com.gymdays.app.domain.ImageUrlPolicy
 import com.gymdays.app.domain.WeightUnit
 import com.gymdays.app.domain.YouTubeLinks
@@ -21,6 +22,7 @@ object ImportValidator {
     const val MAX_ROWS = 50_000
     const val MAX_PROFILE_NAME = 40
     private const val MAX_ID = 64
+    private const val MAX_WEEK_INDEX = 520
     private const val MAX_REPS_TEXT = 30
     private const val MAX_URL = 2000
     private const val MAX_WEIGHT_TEXT = 50
@@ -29,6 +31,13 @@ object ImportValidator {
     private val setsRange = 1..20
     private val repsRange = 1..200
     private val heightRange = 50..300
+
+    /** Every dated value must fall in this window; far-future dates would blow up the history grid (one column per week). */
+    private val MIN_DATE = LocalDate.of(2000, 1, 1)
+    private val MAX_DATE = LocalDate.of(2100, 12, 31)
+
+    /** Ids end up in navigation routes, so only URL-safe characters are accepted. Every seeded library id satisfies it. */
+    private val SAFE_ID = Regex("[A-Za-z0-9_-]{1,$MAX_ID}")
 
     /** Entry-name shape of an archived photo; the same shape is accepted as an image ref inside the JSON. */
     val MEDIA_REF = Regex("media/[0-9a-f-]{36}\\.(?:jpg|png|webp)")
@@ -154,6 +163,7 @@ object ImportValidator {
             if (c.routineId !in routineIds) e.add("cycles[$i] references an unknown routine")
         }
         val cycleRoutine = file.cycles.associate { it.id to it.routineId }
+        val cycleStart = file.cycles.associate { it.id to Errors.parseDate(it.startDate) }
 
         e.unique("session ids", file.sessions.map { it.id })
         e.unique("session day/date pairs", file.sessions.map { it.dayId to it.date })
@@ -166,6 +176,16 @@ object ImportValidator {
             if (s.routineId !in routineIds) e.add("sessions[$i] references an unknown routine")
             if (dayRoutine[s.dayId] != s.routineId) e.add("sessions[$i] day does not belong to its routine")
             if (cycleRoutine[s.cycleId] != s.routineId) e.add("sessions[$i] cycle does not belong to its routine")
+            if (s.finishedAt != null && s.finishedAt < s.startedAt) e.add("sessions[$i] finishes before it starts")
+            val start = cycleStart[s.cycleId]
+            val date = Errors.parseDate(s.date)
+            if (start != null && date != null) {
+                if (date < start) {
+                    e.add("sessions[$i] is dated before its cycle starts")
+                } else if (CycleMath.weekIndex(start, date) > MAX_WEEK_INDEX) {
+                    e.add("sessions[$i] is too far after its cycle starts")
+                }
+            }
         }
         val sessionIds = file.sessions.map { it.id }.toSet()
 
@@ -178,6 +198,7 @@ object ImportValidator {
             e.text("entries[$i].weightEntered", x.weightEntered, MAX_WEIGHT_TEXT)
             x.weightKg?.let { e.weight("entries[$i].weightKg", it) }
             if (WeightKind.entries.none { it.name == x.weightKind }) e.add("entries[$i].weightKind is not recognised")
+            if (x.exerciseId !in exerciseIds) e.add("entries[$i] references an unknown exercise")
             if (x.sessionId !in sessionIds) e.add("entries[$i] references an unknown session")
             if (x.routineExerciseId != null && x.routineExerciseId !in slotIds) e.add("entries[$i] references an unknown slot")
         }
@@ -185,7 +206,9 @@ object ImportValidator {
         e.unique("week note keys", file.weekNotes.map { Triple(it.cycleId, it.dayId, it.week) })
         file.weekNotes.forEachIndexed { i, n ->
             e.id("weekNotes[$i].dayId", n.dayId)
-            e.range("weekNotes[$i].week", n.week, 1..MAX_WEEKS)
+            // Weeks are 1-based like GridBuilder; notes may sit on columns past the cycle length (the grid grows with sessions).
+            e.range("weekNotes[$i].week", n.week, 1..MAX_WEEK_INDEX)
+            if (n.dayId !in dayRoutine) e.add("weekNotes[$i] references an unknown day")
             e.text("weekNotes[$i].text", n.text)
             if (n.cycleId !in cycleRoutine) e.add("weekNotes[$i] references an unknown cycle")
         }
@@ -244,7 +267,7 @@ object ImportValidator {
             label: String,
             value: String,
         ) {
-            if (value.isBlank() || value.length > MAX_ID) add("$label is missing or too long")
+            if (!SAFE_ID.matches(value)) add("$label is missing, too long or has unsafe characters")
         }
 
         fun name(
@@ -294,7 +317,16 @@ object ImportValidator {
             label: String,
             value: String,
         ) {
-            if (value.length > MAX_NAME || runCatching { LocalDate.parse(value) }.isFailure) add("$label is not a date")
+            if (parseDate(value) == null) add("$label is not a date between 2000 and 2100")
+        }
+
+        companion object {
+            /** The parsed date, or null when it is malformed or outside [MIN_DATE]..[MAX_DATE]. */
+            fun parseDate(value: String): LocalDate? =
+                value
+                    .takeIf { it.length <= MAX_NAME }
+                    ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    ?.takeIf { it in MIN_DATE..MAX_DATE }
         }
 
         fun weight(
@@ -347,7 +379,7 @@ object ImportValidator {
         ) {
             id("$label.id", id)
             if (ExerciseSource.entries.none { it.name == source }) add("$label.source is not recognised")
-            if (libraryId != null && (libraryId.isBlank() || libraryId.length > 2 * MAX_NAME)) add("$label.libraryId is invalid")
+            if (libraryId != null && !SAFE_ID.matches(libraryId)) add("$label.libraryId is invalid")
             name("$label.name", name)
             text("$label.equipmentNote", equipmentNote)
             name("$label.equipment", equipment, required = false)

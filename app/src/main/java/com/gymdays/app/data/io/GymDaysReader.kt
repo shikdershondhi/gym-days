@@ -47,6 +47,9 @@ private const val MAX_MANIFEST_BYTES = 64L * 1024
 private const val MAX_ENTRIES = 500
 private const val MAX_RATIO = 100
 
+/** Real files nest about six levels deep; anything past this is hostile and is refused before any parser sees it. */
+private const val MAX_JSON_DEPTH = 32
+
 /** Ratio is only meaningful for entries big enough to matter; small ones are bounded by the size caps. */
 private const val RATIO_FLOOR_BYTES = 1024L * 1024
 private val ENTRY_NAME = Regex("manifest\\.json|routine\\.json|backup\\.json|media/[0-9a-f-]{36}\\.(?:jpg|png|webp)")
@@ -115,6 +118,13 @@ class GymDaysReader
             } catch (_: Exception) {
                 workDir.deleteRecursively()
                 ReadResult.Rejected(ImportError.CORRUPT)
+            } catch (_: StackOverflowError) {
+                // Pathologically nested JSON; nothing from the file is kept.
+                workDir.deleteRecursively()
+                ReadResult.Rejected(ImportError.CORRUPT)
+            } catch (_: OutOfMemoryError) {
+                workDir.deleteRecursively()
+                ReadResult.Rejected(ImportError.TOO_LARGE)
             }
 
         private fun parse(
@@ -126,6 +136,7 @@ class GymDaysReader
             val texts = HashMap<String, String>()
             val media = HashSet<String>()
             drainEntries(source, mediaDir, texts, media)
+            if (texts.values.any { !withinDepth(it) }) throw Reject(ImportError.CORRUPT)
 
             val manifestText = texts["manifest.json"] ?: throw Reject(ImportError.NOT_GYMDAYS)
             val manifest = parseManifest(manifestText)
@@ -151,6 +162,29 @@ class GymDaysReader
                 }
             if (refs.any { ImportValidator.isMediaRef(it) && it !in media }) throw Reject(ImportError.CORRUPT)
             return result
+        }
+
+        /** Linear scan that counts `[`/`{` nesting outside string literals. */
+        private fun withinDepth(text: String): Boolean {
+            var depth = 0
+            var inString = false
+            var escaped = false
+            for (c in text) {
+                if (inString) {
+                    when {
+                        escaped -> escaped = false
+                        c == '\\' -> escaped = true
+                        c == '"' -> inString = false
+                    }
+                } else {
+                    when (c) {
+                        '"' -> inString = true
+                        '[', '{' -> if (++depth > MAX_JSON_DEPTH) return false
+                        ']', '}' -> depth--
+                    }
+                }
+            }
+            return true
         }
 
         private fun body(

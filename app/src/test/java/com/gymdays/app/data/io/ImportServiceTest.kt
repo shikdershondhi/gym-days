@@ -179,6 +179,22 @@ class ImportServiceTest : RepoFixture() {
             )
         }
 
+    @Test fun suffixedNamesStayWithinTheNameLimit() =
+        runBlocking {
+            val name = "N".repeat(100)
+            val bytes = ZipFixture.routineZip(ZipFixture.routine(name = name))
+            val names =
+                (1..3).map {
+                    val id = service.importRoutine(preview(bytes) as ReadResult.Routine)
+                    routines
+                        .observe(id)
+                        .first()!!
+                        .routine.name
+                }
+            assertEquals(listOf(name, "N".repeat(96) + " (2)", "N".repeat(96) + " (3)"), names)
+            assertTrue(names.all { it.length <= 100 })
+        }
+
     @Test fun importNeverModifiesExistingRoutines() =
         runBlocking {
             val before = routines.observe(routine).first()
