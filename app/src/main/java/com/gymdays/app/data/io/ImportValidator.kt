@@ -205,10 +205,13 @@ object ImportValidator {
 
         e.unique("week note keys", file.weekNotes.map { Triple(it.cycleId, it.dayId, it.week) })
         file.weekNotes.forEachIndexed { i, n ->
-            e.id("weekNotes[$i].dayId", n.dayId)
+            // dayId "" is the cycle-level note the History screen writes (HistoryRepository.setWeekNote); only real day ids are checked.
+            if (n.dayId.isNotEmpty()) {
+                e.id("weekNotes[$i].dayId", n.dayId)
+                if (n.dayId !in dayRoutine) e.add("weekNotes[$i] references an unknown day")
+            }
             // Weeks are 1-based like GridBuilder; notes may sit on columns past the cycle length (the grid grows with sessions).
             e.range("weekNotes[$i].week", n.week, 1..MAX_WEEK_INDEX)
-            if (n.dayId !in dayRoutine) e.add("weekNotes[$i] references an unknown day")
             e.text("weekNotes[$i].text", n.text)
             if (n.cycleId !in cycleRoutine) e.add("weekNotes[$i] references an unknown cycle")
         }

@@ -330,6 +330,29 @@ class GymDaysReaderTest {
         assertTrue(ImportValidator.validate(equal).isEmpty())
     }
 
+    @Test fun weekNoteDayIdMustBeEmptyOrAKnownSafeDay() {
+        val ok = ZipFixture.backup()
+        val note = ok.weekNotes.single()
+        // "" is the cycle-level note the History screen writes; a real day id must exist and be URL-safe.
+        assertTrue(ImportValidator.validate(ok.copy(weekNotes = listOf(note.copy(dayId = "")))).isEmpty())
+        assertTrue(ImportValidator.validate(ok.copy(weekNotes = listOf(note.copy(dayId = "d1")))).isEmpty())
+        for (bad in listOf("ghost", "a/b", "{d1}")) {
+            assertEquals(bad, ImportError.INVALID_CONTENT, backupZipRejected(ok.copy(weekNotes = listOf(note.copy(dayId = bad)))))
+        }
+        val badDay = ok.days.single().copy(id = "d/1")
+        val withBadDay =
+            ok.copy(
+                days = listOf(badDay),
+                routineExercises = listOf(ok.routineExercises.single().copy(dayId = "d/1")),
+                sessions = listOf(ok.sessions.single().copy(dayId = "d/1")),
+                weekNotes = listOf(note.copy(dayId = "d/1")),
+            )
+        assertEquals(ImportError.INVALID_CONTENT, backupZipRejected(withBadDay))
+        // The cycle must still exist and the week must still be in range for cycle-level notes.
+        assertEquals(ImportError.INVALID_CONTENT, backupZipRejected(ok.copy(weekNotes = listOf(note.copy(dayId = "", cycleId = "ghost")))))
+        assertEquals(ImportError.INVALID_CONTENT, backupZipRejected(ok.copy(weekNotes = listOf(note.copy(dayId = "", week = 0)))))
+    }
+
     @Test fun rejectsDeeplyNestedJsonWithoutCrashing() {
         val depth = 200_000
         val nested = "[".repeat(depth) + "]".repeat(depth)

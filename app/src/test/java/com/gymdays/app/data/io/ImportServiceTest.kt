@@ -8,9 +8,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.gymdays.app.data.db.entities.ExerciseSource
+import com.gymdays.app.data.db.entities.WeekNoteEntity
 import com.gymdays.app.data.profile.ProfileRepository
 import com.gymdays.app.data.repo.RepoFixture
 import com.gymdays.app.data.repo.RoutineWithDays
+import com.gymdays.app.data.seed.AssetReader
+import com.gymdays.app.data.seed.BuiltInSeeder
+import com.gymdays.app.data.seed.SeedFlagStore
 import com.gymdays.app.domain.ImageUrlPolicy
 import com.gymdays.app.domain.WeightUnit
 import com.gymdays.app.domain.YouTubeLinks
@@ -401,6 +405,121 @@ class ImportServiceTest : RepoFixture() {
                     .single()
             assertTrue(ImageUrlPolicy.isLocalPhoto(restoredRef))
             assertTrue(File(context.filesDir, restoredRef).isFile)
+        }
+
+    @Test fun weekNoteWrittenByTheHistoryScreenSurvivesBackupAndRestore() =
+        runBlocking {
+            val session = start()
+            val cycle = db.cycleDao().openCycle(routine)!!
+            history.setWeekNote(cycle.id, 1, "felt strong")
+            assertEquals(
+                "",
+                db
+                    .weekNoteDao()
+                    .allWeekNoteRows()
+                    .single()
+                    .dayId,
+            ) // what the app really writes
+            val bytes = entriesOf(writer.exportBackup(temp.root))
+            routines.delete(routine)
+            service.restoreBackup(preview(bytes) as ReadResult.Backup)
+            assertEquals(
+                listOf(WeekNoteEntity(cycle.id, "", 1, "felt strong")),
+                db.weekNoteDao().allWeekNoteRows(),
+            )
+            assertEquals(
+                session,
+                db
+                    .sessionDao()
+                    .allSessionRows()
+                    .single()
+                    .id,
+            )
+        }
+
+    @Test fun freshlySeededAppWithOneLoggedSessionRestoresExactly() =
+        runBlocking {
+            val flag =
+                object : SeedFlagStore {
+                    var seeded = false
+
+                    override suspend fun isSeeded() = seeded
+
+                    override suspend fun markSeeded() {
+                        seeded = true
+                    }
+                }
+            BuiltInSeeder(db, AssetReader { context.assets.open(it) }, flag).seedIfFirstRun()
+            val builtIn =
+                db
+                    .routineDao()
+                    .observeRoutines()
+                    .first()
+                    .first { it.builtInKey != null }
+            routines.setActive(builtIn.id)
+            val firstDay =
+                db
+                    .routineDao()
+                    .daysFor(builtIn.id)
+                    .first()
+                    .first()
+            val sessionId = sessions.startOrResume(builtIn.id, firstDay.id, date)
+            val entry =
+                db
+                    .sessionDao()
+                    .entries(sessionId)
+                    .first()
+                    .first()
+            sessions.setWeight(entry.id, "52.5", WeightUnit.KG)
+            sessions.setDone(entry.id, true)
+            sessions.setEntryNote(entry.id, "easy")
+            sessions.setSessionNote(sessionId, "good day")
+            sessions.finish(sessionId)
+            val cycle = db.cycleDao().openCycle(builtIn.id)!!
+            history.setWeekNote(cycle.id, 1, "felt strong")
+            history.setWeekNote(cycle.id, 2, "")
+            profile.logBodyWeight(date, 81.5)
+            profile.update { it.copy(displayName = "", gymName = null, heightCm = null, photoPath = null) }
+
+            val before = counts()
+            val bytes = entriesOf(writer.exportBackup(temp.root))
+            val read = preview(bytes) as ReadResult.Backup // reader + validator accept what the app itself wrote
+            assertTrue(ImportValidator.validate(read.file).isEmpty())
+            service.restoreBackup(read)
+
+            assertEquals(before, counts())
+            assertEquals(
+                listOf(""),
+                db
+                    .weekNoteDao()
+                    .allWeekNoteRows()
+                    .map { it.dayId }
+                    .distinct(),
+            )
+            assertEquals(
+                setOf("felt strong", ""),
+                db
+                    .weekNoteDao()
+                    .allWeekNoteRows()
+                    .map { it.text }
+                    .toSet(),
+            )
+            assertEquals(
+                "good day",
+                db
+                    .sessionDao()
+                    .allSessionRows()
+                    .single()
+                    .note,
+            )
+            assertEquals(
+                "easy",
+                db
+                    .sessionDao()
+                    .allSessionEntryRows()
+                    .first { it.id == entry.id }
+                    .note,
+            )
         }
 
     @Test fun failedRestoreLeavesDbUnchanged() =
