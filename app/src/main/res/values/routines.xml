@@ -1,0 +1,28 @@
+<resources>
+    <string name="new_routine">New routine</string>
+    <string name="day_count">%1$d days</string>
+    <string name="active_routine">Active</string>
+    <string name="options">Options</string>
+    <string name="set_active">Set active</string>
+    <string name="duplicate_routine">Duplicate</string>
+    <string name="rename_routine">Rename</string>
+    <string name="delete_routine">Delete</string>
+    <string name="routine_delete_warning">Delete \"%1$s\"? This also deletes its workout history. This can\'t be undone.</string>
+    <string name="field_name">Name</string>
+    <string name="cycle_weeks">Cycle length (weeks)</string>
+    <string name="start_cycle">Start new cycle</string>
+    <string name="day_name">Day name</string>
+    <string name="day_focus">Focus</string>
+    <string name="remove_day">Remove day</string>
+    <string name="slot_sets">Sets</string>
+    <string name="slot_reps">Reps</string>
+    <string name="slot_note">Note</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="remove_slot">Remove</string>
+    <string name="add_exercise">Add exercise</string>
+    <string name="add_day">Add day</string>
+    <string name="day_delete_warning">Deleting a day also deletes its logged history (%1$d sessions).</string>
+    <string name="decrease">Decrease %1$s</string>
+    <string name="increase">Increase %1$s</string>
+</resources>

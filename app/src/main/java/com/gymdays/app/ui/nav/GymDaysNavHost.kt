@@ -37,6 +37,10 @@ import com.gymdays.app.ui.history.HistoryScreen
 import com.gymdays.app.ui.history.HistoryViewModel
 import com.gymdays.app.ui.onboarding.OnboardingScreen
 import com.gymdays.app.ui.onboarding.OnboardingViewModel
+import com.gymdays.app.ui.routines.RoutineEditorScreen
+import com.gymdays.app.ui.routines.RoutineEditorViewModel
+import com.gymdays.app.ui.routines.RoutinesScreen
+import com.gymdays.app.ui.routines.RoutinesViewModel
 import com.gymdays.app.ui.session.SessionScreen
 import com.gymdays.app.ui.session.SessionViewModel
 import com.gymdays.app.ui.today.TodayScreen
@@ -154,7 +158,18 @@ fun GymDaysNavHost(onboarding: OnboardingViewModel) {
                     { controller.navigate(Routes.exerciseHistory(it)) },
                 )
             }
-            tabs.filter { it.route != Routes.TODAY && it.route != Routes.HISTORY }.forEach { tab ->
+            composable(Routes.ROUTINES) {
+                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                val vm: RoutinesViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                RoutinesScreen(vm) { controller.navigate(Routes.routine(it)) }
+            }
+            composable("routine/{id}") {
+                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                val vm: RoutineEditorViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                RoutineEditorScreen(vm) { controller.navigate("library-pick/$it") }
+            }
+            composable(Routes.LIBRARY_PICK) { Text(stringResource(R.string.add_exercise)) }
+            tabs.filter { it.route == Routes.PROFILE }.forEach { tab ->
                 composable(tab.route) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.placeholder, stringResource(tab.label)))
