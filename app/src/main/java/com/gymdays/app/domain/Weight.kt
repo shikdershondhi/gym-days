@@ -46,7 +46,10 @@ object Weight {
         val amount = match.groupValues[2].replace(',', '.').toDouble()
         val kg = if (unit == WeightUnit.KG) amount else amount * KG_PER_LB
         val maximum = if (assist) 200 else 1000
-        if (kg <= 0 || kg > maximum) return ParseResult.Error("Weight must be above zero and at most $maximum kg.")
+        if (kg <= 0 || kg > maximum) {
+            val limit = if (unit == WeightUnit.KG) "$maximum kg" else "${kotlin.math.floor(maximum / KG_PER_LB * 100) / 100} lb"
+            return ParseResult.Error("Weight must be above zero and at most $limit.")
+        }
         return ParseResult.Ok(if (assist) WeightInput.Assist(kg) else WeightInput.Load(kg), text)
     }
 

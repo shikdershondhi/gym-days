@@ -9,11 +9,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,8 +31,11 @@ import androidx.navigation.compose.rememberNavController
 import com.gymdays.app.R
 import com.gymdays.app.ui.onboarding.OnboardingScreen
 import com.gymdays.app.ui.onboarding.OnboardingViewModel
+import com.gymdays.app.ui.session.SessionScreen
+import com.gymdays.app.ui.session.SessionViewModel
 import com.gymdays.app.ui.today.TodayScreen
 import com.gymdays.app.ui.today.TodayViewModel
+import kotlinx.coroutines.launch
 
 object Routes {
     const val TODAY = "today"
@@ -78,7 +85,10 @@ fun GymDaysNavHost(onboarding: OnboardingViewModel) {
             controller.navigate(Routes.TODAY) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
         }
     }
+    val messages = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     Scaffold(
+        snackbarHost = { SnackbarHost(messages) },
         bottomBar = {
             if (onboarded) {
                 NavigationBar {
@@ -111,7 +121,15 @@ fun GymDaysNavHost(onboarding: OnboardingViewModel) {
                 val vm: TodayViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
                 TodayScreen(vm, { day, date -> controller.navigate(Routes.session(day, date)) }, { controller.navigate(Routes.ROUTINES) })
             }
-            composable("session/{dayId}/{date}") { Text("Workout session") }
+            composable("session/{dayId}/{date}") {
+                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                val vm: SessionViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                SessionScreen(vm, { controller.navigate(Routes.guide(it)) }, {
+                    controller.popBackStack(Routes.TODAY, false)
+                    scope.launch { messages.showSnackbar("Workout saved") }
+                })
+            }
+            composable("guide/{exerciseId}") { Text("Exercise guide") }
             tabs.filter { it.route != Routes.TODAY }.forEach { tab ->
                 composable(tab.route) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
