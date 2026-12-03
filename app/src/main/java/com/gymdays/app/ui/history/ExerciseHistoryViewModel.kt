@@ -7,6 +7,7 @@ import com.gymdays.app.data.db.entities.WeightKind
 import com.gymdays.app.data.profile.ProfileRepository
 import com.gymdays.app.data.repo.ExerciseRepository
 import com.gymdays.app.data.repo.HistoryRepository
+import com.gymdays.app.domain.Weight
 import com.gymdays.app.domain.WeightUnit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
@@ -32,7 +33,7 @@ data class ExerciseHistoryUi(
 }
 
 /** An entry the user actually interacted with. Untouched rows only carry a prefilled weight and would draw false flat points. */
-private val EntryWithDate.touched get() = entry.done || entry.weightEntered != null
+private val EntryWithDate.touched get() = Weight.isTouched(entry.done, entry.weightEntered)
 
 @HiltViewModel
 class ExerciseHistoryViewModel

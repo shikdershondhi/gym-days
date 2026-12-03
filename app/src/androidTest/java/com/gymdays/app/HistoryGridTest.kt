@@ -1,10 +1,13 @@
 package com.gymdays.app
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.gymdays.app.data.db.entities.WeightKind
 import com.gymdays.app.domain.Grid
@@ -43,5 +46,18 @@ class HistoryGridTest {
         compose.onNodeWithContentDescription("History for Curl").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(date, session)
         assertEquals("e", exercise)
+    }
+
+    /** Switching cycle must show that cycle's note, and typing must save against the new cycle only. */
+    @Test fun weekNoteFollowsSelectedCycle() {
+        val saved = mutableListOf<Pair<Int, String>>()
+        val current = mutableStateOf(ui.copy(selectedCycleId = "one", weekNotes = mapOf(1 to "first cycle note")))
+        compose.setContent { GridTable(current.value, {}, {}, { week, text -> saved += week to text }) }
+        compose.onNodeWithContentDescription("Note for week 1").assertTextEquals("first cycle note")
+        compose.runOnIdle { current.value = ui.copy(selectedCycleId = "two", weekNotes = mapOf(1 to "second cycle note")) }
+        compose.onNodeWithContentDescription("Note for week 1").assertTextEquals("second cycle note")
+        assertEquals(emptyList<Pair<Int, String>>(), saved)
+        compose.onNodeWithContentDescription("Note for week 1").performTextInput("!")
+        compose.runOnIdle { assertEquals("second cycle note!", saved.last().second) }
     }
 }

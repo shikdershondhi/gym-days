@@ -32,7 +32,7 @@ fun WeightEditSheet(
 ) {
     val label = unit.name.lowercase()
     var text by remember(entry.entryId, unit) {
-        mutableStateOf(Weight.format(entry.weightKg, entry.weightKind, unit).removeSuffix(" $label").removePrefix("—"))
+        mutableStateOf(Weight.editText(entry.weightKg, entry.weightKind, entry.weightEntered, unit))
     }
     val step = if (unit == WeightUnit.KG) 2.5 else 5.0
     ModalBottomSheet(onDismissRequest = close) {
@@ -47,11 +47,11 @@ fun WeightEditSheet(
                     onClick = { text = "Assist " + text.removePrefix("Assist ").takeUnless { it == "BW" }.orEmpty() },
                 ) { Text("Assist") }
                 listOf(-step, step).forEach { delta ->
-                    TextButton(onClick = {
-                        val assist = text.startsWith("Assist ", true)
-                        val amount = text.substringAfterLast(' ').replace(',', '.').toDoubleOrNull() ?: 0.0
-                        text = (if (assist) "Assist " else "") + (amount + delta).coerceAtLeast(0.0).toString().removeSuffix(".0")
-                    }) { Text((if (delta > 0) "+" else "") + delta.toString().removeSuffix(".0")) }
+                    TextButton(onClick = { text = Weight.step(text, delta) }) {
+                        Text(
+                            (if (delta > 0) "+" else "") + delta.toString().removeSuffix(".0"),
+                        )
+                    }
                 }
             }
             error?.let { Text(it) }

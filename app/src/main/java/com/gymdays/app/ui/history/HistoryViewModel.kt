@@ -203,6 +203,7 @@ class HistoryViewModel
             val value = cell.value
             val text =
                 when {
+                    !value.touched -> "" // prefill only: last time's weight is not data for this session
                     value.kind == WeightKind.BW || (value.weightKg != null && value.kind != WeightKind.NONE) ->
                         Weight.format(value.weightKg, value.kind, unit)
                     value.done -> "✓"

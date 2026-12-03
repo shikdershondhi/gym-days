@@ -58,6 +58,15 @@ class ExerciseHistoryViewModelTest : RepoFixture() {
             assertEquals(listOf(date), ui.rows.map { it.date })
         }
 
+    @Test fun clearedWeightIsNotTouched() =
+        runBlocking {
+            setWeight(start(0), "30")
+            setWeight(start(7), "") // typed then cleared: weightEntered == "", kg null, not done
+            val ui = model().ui.first()!!
+            assertEquals(listOf(date), ui.rows.map { it.date })
+            assertEquals(listOf(date), ui.points.map { it.date })
+        }
+
     @Test fun assistMarksLowerIsBetter() =
         runBlocking {
             setWeight(start(0), "assist 40")

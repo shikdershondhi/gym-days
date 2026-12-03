@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -168,23 +169,26 @@ private fun NoteCell(
     stored: String,
     save: (String) -> Unit,
 ) {
-    val field = rememberTextFieldState(stored)
-    val latestSave by rememberUpdatedState(save)
-    LaunchedEffect(cycleId, week) {
-        snapshotFlow { field.text.toString() }.drop(1).collect { latestSave(it) }
-    }
-    Box(
-        Modifier
-            .width(CELL_WIDTH)
-            .defaultMinSize(minHeight = ROW_HEIGHT)
-            .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant))
-            .padding(4.dp),
-    ) {
-        BasicTextField(
-            state = field,
-            textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Note for week $week" },
-        )
+    // Keyed so a different cycle gets a fresh field seeded from its own note (no carry-over, no cross-cycle writes).
+    key(cycleId, week) {
+        val field = rememberTextFieldState(stored)
+        val latestSave by rememberUpdatedState(save)
+        LaunchedEffect(Unit) {
+            snapshotFlow { field.text.toString() }.drop(1).collect { latestSave(it) }
+        }
+        Box(
+            Modifier
+                .width(CELL_WIDTH)
+                .defaultMinSize(minHeight = ROW_HEIGHT)
+                .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant))
+                .padding(4.dp),
+        ) {
+            BasicTextField(
+                state = field,
+                textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Note for week $week" },
+            )
+        }
     }
 }

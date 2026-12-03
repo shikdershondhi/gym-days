@@ -38,7 +38,7 @@ class HistoryRepository
                         row.session.startedAt,
                         row.entries.associate {
                             it.exerciseId to
-                                GridCellValue(it.weightKg, it.weightKind, it.done)
+                                GridCellValue(it.weightKg, it.weightKind, it.done, it.weightEntered)
                         },
                     )
                 }

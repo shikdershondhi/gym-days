@@ -79,6 +79,36 @@ class HistoryViewModelTest : RepoFixture() {
             assertEquals(mapOf("Curl" to "42.5 kg", "Press" to "✓", "Dips" to ""), rows)
         }
 
+    @Test fun untouchedEntriesShowBlankCells() =
+        runBlocking {
+            start() // opened, no interaction
+            assertEquals(
+                "",
+                model()
+                    .ui
+                    .first()
+                    .rows
+                    .single()
+                    .cells[0]!!
+                    .text,
+            )
+        }
+
+    @Test fun prefilledButSkippedEntryShowsBlankNotLastWeeksWeight() =
+        runBlocking {
+            setWeight(start(0), exercise, "30")
+            start(7) // prefilled with 30 kg, never touched
+            val cells =
+                model()
+                    .ui
+                    .first()
+                    .rows
+                    .single()
+                    .cells
+            assertEquals("30 kg", cells[0]!!.text)
+            assertEquals("", cells[1]!!.text)
+        }
+
     @Test fun weekNoteSaves() =
         runBlocking {
             start()

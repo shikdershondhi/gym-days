@@ -51,4 +51,49 @@ class WeightTest {
     @Test fun formatsAssist() {
         assertEquals("Assist 25 kg", Weight.format(25.0, WeightKind.ASSIST, KG))
     }
+
+    @Test fun rangeErrorNamesKgLimit() {
+        assertEquals("Weight must be above zero and at most 1000 kg.", (Weight.parse("0", KG) as ParseResult.Error).message)
+        assertEquals("Weight must be above zero and at most 200 kg.", (Weight.parse("assist 250", KG) as ParseResult.Error).message)
+    }
+
+    @Test fun rangeErrorNamesLbLimit() {
+        assertEquals("Weight must be above zero and at most 2204.62 lb.", (Weight.parse("9999", LB) as ParseResult.Error).message)
+        assertEquals("Weight must be above zero and at most 440.92 lb.", (Weight.parse("assist 9999", LB) as ParseResult.Error).message)
+    }
+
+    @Test fun editTextKeepsExactKgWithoutEnteredText() {
+        val text = Weight.editText(21.25, WeightKind.LOAD, null, KG)
+        assertEquals("21.25", text)
+        assertEquals(21.25, Weight.kgOf((Weight.parse(text, KG) as ParseResult.Ok).value)!!, 0.0)
+    }
+
+    @Test fun editTextKeepsExactLbWithoutEnteredText() {
+        val kg = 102.5 * 0.45359237
+        val text = Weight.editText(kg, WeightKind.LOAD, null, LB)
+        assertEquals("102.5", text)
+        assertEquals(kg, Weight.kgOf((Weight.parse(text, LB) as ParseResult.Ok).value)!!, 0.0)
+    }
+
+    @Test fun editTextPrefersEnteredTextWhenUnitUnchanged() {
+        assertEquals("21.25", Weight.editText(21.25, WeightKind.LOAD, " 21,25 ", KG))
+        assertEquals("Assist 12.5", Weight.editText(12.5, WeightKind.ASSIST, "assist 12.5", KG))
+    }
+
+    @Test fun editTextConvertsWhenUnitChangedSinceEntry() {
+        // "102.5" was typed in lb; viewed in kg the entered text no longer matches the stored kg.
+        assertEquals("46.49", Weight.editText(102.5 * 0.45359237, WeightKind.LOAD, "102.5", KG))
+    }
+
+    @Test fun editTextForBodyweightAndEmpty() {
+        assertEquals("BW", Weight.editText(null, WeightKind.BW, "bw", KG))
+        assertEquals("", Weight.editText(null, WeightKind.NONE, null, KG))
+    }
+
+    @Test fun stepRoundsAwayFloatNoise() {
+        assertEquals("3.3", Weight.step("1.1", 2.2))
+        assertEquals("Assist 17.5", Weight.step("Assist 20", -2.5))
+        assertEquals("2.5", Weight.step("", 2.5))
+        assertEquals("0", Weight.step("1", -2.5))
+    }
 }

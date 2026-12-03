@@ -14,7 +14,11 @@ data class GridCellValue(
     val weightKg: Double?,
     val kind: WeightKind,
     val done: Boolean,
-)
+    val weightEntered: String? = null,
+) {
+    /** See [Weight.isTouched]: false for entries that only carry a prefilled weight. */
+    val touched get() = Weight.isTouched(done, weightEntered)
+}
 
 data class Grid(
     val columns: Int,

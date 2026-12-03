@@ -45,7 +45,7 @@ class SessionViewModel
                     .observeSession(model.session.id)
                     .first()
                     .entries
-                    .first { it.entryId == entryId }
+                    .firstOrNull { it.entryId == entryId } ?: return
             sessions.setDone(entryId, !entry.done)
         }
 

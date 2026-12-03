@@ -92,6 +92,22 @@ class SessionViewModelTest : RepoFixture() {
             )
         }
 
+    @Test fun toggleOfMissingEntryIsNoOp() =
+        runBlocking {
+            val vm = model()
+            vm.ui.filterNotNull().first()
+            vm.toggle("missing-entry")
+            assertEquals(
+                0,
+                sessions
+                    .observeSession(
+                        vm.ui.value!!
+                            .session.id,
+                    ).first()
+                    .doneCount,
+            )
+        }
+
     @Test fun finishSetsFinishedAt() =
         runBlocking {
             val vm = model()

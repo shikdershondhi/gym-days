@@ -1,6 +1,8 @@
 package com.gymdays.app.domain
 
 import com.gymdays.app.data.db.entities.WeightKind
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlin.math.roundToInt
 
 enum class WeightUnit { KG, LB }
@@ -67,6 +69,60 @@ object Weight {
             WeightInput.Bodyweight -> WeightKind.BW
             WeightInput.Empty -> WeightKind.NONE
         }
+
+    /**
+     * The single definition of "the user actually interacted with this entry". Prefilled-but-skipped entries only carry
+     * last time's weight (no entered text, not done) and must not be shown as logged data (grid, trend chart, history rows).
+     */
+    fun isTouched(
+        done: Boolean,
+        weightEntered: String?,
+    ): Boolean = done || !weightEntered.isNullOrBlank()
+
+    private val amount = Regex("""\d+(?:[.,]\d+)?|[.,]\d+""")
+
+    private fun plain(value: Double): String =
+        BigDecimal
+            .valueOf(value)
+            .setScale(2, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toPlainString()
+
+    /**
+     * Text for the weight editor: exact, never the display rounding of [format]. The text originally typed wins while it
+     * still describes the stored kg in [unit]; otherwise (prefilled value, or unit changed since) kg is converted to
+     * [unit] and kept to 2 decimals.
+     */
+    fun editText(
+        kg: Double?,
+        kind: WeightKind,
+        entered: String?,
+        unit: WeightUnit,
+    ): String {
+        if (kind == WeightKind.BW) return "BW"
+        if (kg == null || kind == WeightKind.NONE) return ""
+        val typed = entered?.trim().orEmpty()
+        val typedKg = if (typed.isEmpty()) null else (parse(typed, unit) as? ParseResult.Ok)?.value?.let(::kgOf)
+        val typedAmount =
+            if (typedKg != null && kotlin.math.abs(typedKg - kg) < 1e-9) amount.find(typed)?.value?.replace(',', '.') else null
+        val number = typedAmount ?: plain(if (unit == WeightUnit.KG) kg else kg / KG_PER_LB)
+        return (if (kind == WeightKind.ASSIST) "Assist " else "") + number
+    }
+
+    /** Adds [delta] to the number in [text] (keeping an "Assist " prefix), rounded to 2 decimals so no float noise leaks in. */
+    fun step(
+        text: String,
+        delta: Double,
+    ): String {
+        val assist = text.trim().startsWith("assist", ignoreCase = true)
+        val current =
+            amount
+                .find(text)
+                ?.value
+                ?.replace(',', '.')
+                ?.toDoubleOrNull() ?: 0.0
+        return (if (assist) "Assist " else "") + plain((current + delta).coerceAtLeast(0.0))
+    }
 
     fun format(
         kg: Double?,

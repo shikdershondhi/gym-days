@@ -14,8 +14,12 @@ import com.gymdays.app.ui.components.ExerciseImage
 import com.gymdays.app.ui.guide.YouTubePlayer
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 
 class GuideScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -54,6 +58,7 @@ class GuideScreenTest {
 
     /** With the hardening applied the embed page must still load: the IFrame API injects an iframe (needs network). */
     @Test fun playerPageStillLoadsWithHardenedSettings() {
+        assumeTrue("needs network access to www.youtube.com", youTubeReachable())
         compose.setContent { YouTubePlayer(YouTubeLink("aqz-KE-bpKQ", null), {}) }
         compose.waitUntil(10_000) { findWebView(compose.activity.window.decorView) != null }
         val web = findWebView(compose.activity.window.decorView)!!
@@ -66,6 +71,18 @@ class GuideScreenTest {
             frames != "null" && frames != "0"
         }
     }
+
+    private fun youTubeReachable(): Boolean =
+        try {
+            val connection = URL("https://www.youtube.com/").openConnection() as HttpURLConnection
+            connection.requestMethod = "HEAD"
+            connection.connectTimeout = 3_000
+            connection.readTimeout = 3_000
+            connection.instanceFollowRedirects = false
+            connection.responseCode > 0
+        } catch (_: IOException) {
+            false
+        }
 
     private fun findWebView(view: View): WebView? {
         if (view is WebView) return view
