@@ -42,7 +42,7 @@ class ProfileRepository
         private val unit = stringPreferencesKey("unit")
         private val gym = stringPreferencesKey("gym")
         private val onboarded = booleanPreferencesKey("onboarded")
-        private val seeded = booleanPreferencesKey("seeded")
+        private val seeded = booleanPreferencesKey("builtin_seeded_v1")
 
         private fun read(p: Preferences) =
             Profile(

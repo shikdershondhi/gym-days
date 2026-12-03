@@ -1,5 +1,6 @@
 package com.gymdays.app.data.repo
 
+import com.gymdays.app.data.db.entities.WeightKind
 import com.gymdays.app.domain.ParseResult
 import com.gymdays.app.domain.Weight
 import com.gymdays.app.domain.WeightUnit
@@ -23,6 +24,24 @@ class SessionRepositoryTest : RepoFixture() {
             start()
             start(-4)
             assertEquals(date.minusDays(4), db.cycleDao().openCycle(routine)?.startDate)
+        }
+
+    @Test fun resumeAfterToggleAndWeightKeepsEverything() =
+        runBlocking {
+            val other = exercises.createCustom("Row", emptyList(), emptyList(), null)
+            routines.addExercise(day, other, 3, 10, null)
+            val id = start()
+            val (first, second) = sessions.observeSession(id).first().entries
+            sessions.setDone(first.entryId, true)
+            sessions.setWeight(second.entryId, "40", WeightUnit.KG)
+            val reopened = SessionRepository(db, clock)
+            val resumed = reopened.startOrResume(routine, day, date)
+            assertEquals(id, resumed)
+            val ui = reopened.observeSession(resumed).first()
+            assertEquals(1, ui.doneCount)
+            assertEquals(2, ui.entries.size)
+            assertEquals(first.copy(done = true), ui.entries[0])
+            assertEquals(second.copy(weightKg = 40.0, weightKind = WeightKind.LOAD, weightEntered = "40"), ui.entries[1])
         }
 
     private suspend fun logWeight(): String {

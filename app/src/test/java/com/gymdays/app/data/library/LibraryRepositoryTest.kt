@@ -91,5 +91,15 @@ class LibraryRepositoryTest {
 
     @Test fun refreshKeepsOldOnFetchError() = rejects { throw IOException() }
 
+    @Test fun refreshRejectsPolicyOnlyImagePath() =
+        runBlocking {
+            repo.ensureLoaded()
+            val before = db.libraryDao().sorted()
+            assertEquals(876, before.size)
+            fetch = { sample("../0.jpg") }
+            assertTrue(repo.refresh() is RefreshResult.Failed)
+            assertEquals(before, db.libraryDao().sorted())
+        }
+
     @Test fun refreshRejectsTraversalImagePath() = rejects { sample("../x/0.jpg") }
 }

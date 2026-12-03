@@ -14,6 +14,9 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercise WHERE libraryId=:libraryId ORDER BY createdAt,id LIMIT 1")
     suspend fun fromLibrary(libraryId: String): ExerciseEntity?
 
+    @Query("SELECT * FROM exercise WHERE source = 'BUILTIN' AND name = :name ORDER BY createdAt, id LIMIT 1")
+    suspend fun builtInByName(name: String): ExerciseEntity?
+
     @Upsert
     suspend fun upsert(value: ExerciseEntity)
 

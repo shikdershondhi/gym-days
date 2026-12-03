@@ -78,6 +78,27 @@ class BuiltInSeederTest {
             }
         }
 
+    @Test fun addFreshCopyReusesCatalogExercises() =
+        runBlocking {
+            seeder.seedIfFirstRun()
+            val originalIds = exercises().map { it.routineExercise.exerciseId }
+            val copy = seeder.addFreshCopy()
+            val routines = dao.observeRoutines().first()
+            assertEquals(2, routines.size)
+            assertFalse(routines.single { it.id == copy }.isActive)
+            val count =
+                db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM exercise").use {
+                    it.moveToFirst()
+                    it.getInt(0)
+                }
+            assertEquals(19, count)
+            val copyIds =
+                dao.daysFor(copy).first().flatMap { day ->
+                    dao.exercisesForDay(day.id).first().map { it.routineExercise.exerciseId }
+                }
+            assertEquals(originalIds, copyIds)
+        }
+
     @Test fun addFreshCopyCreatesSecondRoutineNotActive() =
         runBlocking {
             seeder.seedIfFirstRun()

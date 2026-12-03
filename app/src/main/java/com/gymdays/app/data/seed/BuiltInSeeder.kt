@@ -59,31 +59,42 @@ class BuiltInSeeder
                 val dayId = uuid()
                 dao.upsert(RoutineDayEntity(dayId, routineId, position, day.name, day.focus))
                 day.exercises.forEachIndexed { index, item ->
-                    val exerciseId = uuid()
-                    val link = requireNotNull(YouTubeLinks.parse(item.videoUrl))
-                    db.exerciseDao().upsert(
-                        ExerciseEntity(
-                            exerciseId,
-                            ExerciseSource.BUILTIN,
-                            item.libraryId,
-                            item.name,
-                            item.equipmentNote,
-                            item.primaryMuscles,
-                            item.secondaryMuscles,
-                            item.equipment,
-                            item.instructions,
-                            item.cues,
-                            listOf(0, 1).map { "asset://builtin/images/${item.key}/$it.jpg" },
-                            link.canonicalUrl,
-                            link.startSeconds,
-                            now,
-                            now,
-                        ),
-                    )
+                    val exerciseId = catalogExerciseId(item, now)
                     dao.upsert(RoutineExerciseEntity(uuid(), dayId, exerciseId, index, item.sets, item.reps, null, null))
                 }
             }
             return routineId
+        }
+
+        private suspend fun catalogExerciseId(
+            item: SeedExercise,
+            now: Long,
+        ): String {
+            val catalog = db.exerciseDao()
+            val existing = if (item.libraryId != null) catalog.fromLibrary(item.libraryId) else catalog.builtInByName(item.name)
+            if (existing != null) return existing.id
+            val exerciseId = uuid()
+            val link = requireNotNull(YouTubeLinks.parse(item.videoUrl))
+            catalog.upsert(
+                ExerciseEntity(
+                    exerciseId,
+                    ExerciseSource.BUILTIN,
+                    item.libraryId,
+                    item.name,
+                    item.equipmentNote,
+                    item.primaryMuscles,
+                    item.secondaryMuscles,
+                    item.equipment,
+                    item.instructions,
+                    item.cues,
+                    listOf(0, 1).map { "asset://builtin/images/${item.key}/$it.jpg" },
+                    link.canonicalUrl,
+                    link.startSeconds,
+                    now,
+                    now,
+                ),
+            )
+            return exerciseId
         }
 
         private fun uuid() = UUID.randomUUID().toString()
