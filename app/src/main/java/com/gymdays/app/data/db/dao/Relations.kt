@@ -26,4 +26,8 @@ data class SessionWithEntries(
 data class EntryWithDate(
     @Embedded val entry: SessionEntryEntity,
     val date: LocalDate,
+    /** Day of the owning session; with [date] this identifies the session screen to open. */
+    val dayId: String,
+    /** True when the owning session belongs to the active routine, the only one the session screen can open. */
+    val routineActive: Boolean,
 )

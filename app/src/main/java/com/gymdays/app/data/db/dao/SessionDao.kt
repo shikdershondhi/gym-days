@@ -88,7 +88,7 @@ interface SessionDao {
     fun sessionsInCycle(cycleId: String): Flow<List<SessionWithEntries>>
 
     @Query(
-        "SELECT e.*, s.date FROM session_entry e JOIN session s ON s.id = e.sessionId WHERE e.exerciseId = :exerciseId ORDER BY s.date DESC, s.startedAt DESC",
+        "SELECT e.*, s.date AS date, s.dayId AS dayId, r.isActive AS routineActive FROM session_entry e JOIN session s ON s.id = e.sessionId JOIN routine r ON r.id = s.routineId WHERE e.exerciseId = :exerciseId ORDER BY s.date DESC, s.startedAt DESC",
     )
     fun entriesForExercise(exerciseId: String): Flow<List<EntryWithDate>>
 }

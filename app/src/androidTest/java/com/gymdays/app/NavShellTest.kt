@@ -25,6 +25,7 @@ class NavShellTest {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
         compose.onNodeWithText("History").performClick()
-        compose.onNodeWithText("History placeholder").assertIsDisplayed()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Sessions").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Sessions").assertIsDisplayed()
     }
 }

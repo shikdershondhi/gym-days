@@ -31,6 +31,8 @@ import androidx.navigation.compose.rememberNavController
 import com.gymdays.app.R
 import com.gymdays.app.ui.guide.GuideScreen
 import com.gymdays.app.ui.guide.GuideViewModel
+import com.gymdays.app.ui.history.ExerciseHistoryScreen
+import com.gymdays.app.ui.history.ExerciseHistoryViewModel
 import com.gymdays.app.ui.history.HistoryScreen
 import com.gymdays.app.ui.history.HistoryViewModel
 import com.gymdays.app.ui.onboarding.OnboardingScreen
@@ -138,7 +140,11 @@ fun GymDaysNavHost(onboarding: OnboardingViewModel) {
                 val vm: GuideViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
                 GuideScreen(vm, { controller.navigate(Routes.exerciseHistory(it)) }, { scope.launch { messages.showSnackbar(it) } })
             }
-            composable("exercise-history/{exerciseId}") { Text("Exercise history") }
+            composable("exercise-history/{exerciseId}") {
+                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                val vm: ExerciseHistoryViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                ExerciseHistoryScreen(vm) { day, date -> controller.navigate(Routes.session(day, date)) }
+            }
             composable(Routes.HISTORY) {
                 val activity = checkNotNull(LocalActivity.current) as ComponentActivity
                 val vm: HistoryViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
