@@ -2,10 +2,9 @@ package com.gymdays.app.data.io
 
 import android.content.Context
 import android.graphics.Bitmap
-import com.gymdays.app.data.profile.ProfileRepository
-import com.gymdays.app.data.profile.profileStore
 import com.gymdays.app.data.repo.RepoFixture
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,7 +19,11 @@ import java.util.zip.ZipFile
 class GymDaysWriterTest : RepoFixture() {
     @get:Rule val temp = TemporaryFolder()
     private val context: Context get() = RuntimeEnvironment.getApplication()
-    private val writer get() = GymDaysWriter(db, ProfileRepository(context.profileStore, db), context)
+    private val profileHolder by lazy { TestProfile(temp.root, db) }
+    private val profile get() = profileHolder.repo
+    private val writer get() = GymDaysWriter(db, profile, context)
+
+    @After fun stopProfile() = profileHolder.close()
 
     private fun contents(file: File) =
         ZipFile(file).use { zip ->
@@ -80,9 +83,8 @@ class GymDaysWriterTest : RepoFixture() {
             db.exerciseDao().upsert(db.exerciseDao().byId(exercise)!!.copy(imageRefs = refs))
             val avatar = "media/00000000-0000-0000-0000-000000000200.jpg"
             photo(avatar)
-            val repo = ProfileRepository(context.profileStore, db)
-            repo.update { it.copy(photoPath = avatar) }
-            val out = contents(GymDaysWriter(db, repo, context).exportBackup(temp.root))
+            profile.update { it.copy(photoPath = avatar) }
+            val out = contents(writer.exportBackup(temp.root))
             assertTrue(avatar in out.keys)
             assertEquals(4, refs.count { it in out.keys })
         }

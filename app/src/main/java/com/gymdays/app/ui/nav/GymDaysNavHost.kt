@@ -1,8 +1,11 @@
 package com.gymdays.app.ui.nav
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -21,13 +24,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.gymdays.app.R
 import com.gymdays.app.ui.guide.GuideScreen
 import com.gymdays.app.ui.guide.GuideViewModel
@@ -35,6 +41,9 @@ import com.gymdays.app.ui.history.ExerciseHistoryScreen
 import com.gymdays.app.ui.history.ExerciseHistoryViewModel
 import com.gymdays.app.ui.history.HistoryScreen
 import com.gymdays.app.ui.history.HistoryViewModel
+import com.gymdays.app.ui.importer.ImportPreviewScreen
+import com.gymdays.app.ui.importer.ImportViewModel
+import com.gymdays.app.ui.importer.ShareViewModel
 import com.gymdays.app.ui.library.CustomExerciseScreen
 import com.gymdays.app.ui.library.CustomExerciseViewModel
 import com.gymdays.app.ui.library.LibraryPickScreen
@@ -47,8 +56,10 @@ import com.gymdays.app.ui.routines.RoutinesScreen
 import com.gymdays.app.ui.routines.RoutinesViewModel
 import com.gymdays.app.ui.session.SessionScreen
 import com.gymdays.app.ui.session.SessionViewModel
+import com.gymdays.app.ui.settings.BackupSection
 import com.gymdays.app.ui.today.TodayScreen
 import com.gymdays.app.ui.today.TodayViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 object Routes {
@@ -58,8 +69,11 @@ object Routes {
     const val PROFILE = "profile"
     const val ONBOARDING = "onboarding"
     const val SETTINGS = "settings"
-    const val IMPORT = "import"
+    const val IMPORT = "import?uri={uri}"
     const val LIBRARY_PICK = "library-pick/{dayId}"
+
+    /** The document is URL-encoded into a query argument and never interpreted as a path. */
+    fun import(uri: Uri) = "import?uri=${Uri.encode(uri.toString())}"
 
     fun session(
         dayId: String,
@@ -88,7 +102,11 @@ private val tabs =
     )
 
 @Composable
-fun GymDaysNavHost(onboarding: OnboardingViewModel) {
+fun GymDaysNavHost(
+    onboarding: OnboardingViewModel,
+    incoming: Uri? = null,
+    onIncomingHandled: () -> Unit = {},
+) {
     val profileReady by onboarding.onboarded.collectAsState(initial = null)
     val onboarded = profileReady ?: return
     val start = rememberSaveable { if (onboarded) Routes.TODAY else Routes.ONBOARDING }
@@ -99,8 +117,32 @@ fun GymDaysNavHost(onboarding: OnboardingViewModel) {
             controller.navigate(Routes.TODAY) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
         }
     }
+    // A file opened from outside waits until onboarding is done, then lands on the import preview.
+    LaunchedEffect(incoming, onboarded) {
+        if (incoming != null && onboarded) {
+            controller.navigate(Routes.import(incoming))
+            onIncomingHandled()
+        }
+    }
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val shareTitle = stringResource(R.string.share_chooser_title)
+    val shareFailed = stringResource(R.string.share_failed)
+    val shareVm: ShareViewModel =
+        viewModel(factory = (checkNotNull(LocalActivity.current) as ComponentActivity).defaultViewModelProviderFactory)
+
+    fun share(intent: suspend () -> Intent) {
+        scope.launch {
+            try {
+                context.startActivity(intent())
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                messages.showSnackbar(shareFailed)
+            }
+        }
+    }
     Scaffold(
         snackbarHost = { SnackbarHost(messages) },
         bottomBar = {
@@ -165,7 +207,37 @@ fun GymDaysNavHost(onboarding: OnboardingViewModel) {
             composable(Routes.ROUTINES) {
                 val activity = checkNotNull(LocalActivity.current) as ComponentActivity
                 val vm: RoutinesViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                RoutinesScreen(vm) { controller.navigate(Routes.routine(it)) }
+                RoutinesScreen(
+                    vm,
+                    open = { controller.navigate(Routes.routine(it)) },
+                    onShare = { id -> share { shareVm.routineChooser(id, shareTitle) } },
+                    onImport = { controller.navigate(Routes.import(it)) },
+                )
+            }
+            composable(
+                Routes.IMPORT,
+                arguments =
+                    listOf(
+                        navArgument("uri") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
+                    ),
+            ) {
+                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                val vm: ImportViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                ImportPreviewScreen(
+                    vm,
+                    onClose = { controller.popBackStack() },
+                    onImported = {
+                        controller.navigate(Routes.ROUTINES) {
+                            popUpTo(Routes.TODAY) { saveState = false }
+                            launchSingleTop = true
+                        }
+                    },
+                    onRestored = { controller.navigate(Routes.TODAY) { popUpTo(Routes.TODAY) { inclusive = true } } },
+                )
             }
             composable("routine/{id}") {
                 val activity = checkNotNull(LocalActivity.current) as ComponentActivity
@@ -185,7 +257,14 @@ fun GymDaysNavHost(onboarding: OnboardingViewModel) {
             tabs.filter { it.route == Routes.PROFILE }.forEach { tab ->
                 composable(tab.route) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.placeholder, stringResource(tab.label)))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.placeholder, stringResource(tab.label)))
+                            // Until the Settings screen lands, the backup controls live on the Profile tab.
+                            BackupSection(
+                                onExport = { share { shareVm.backupChooser(shareTitle) } },
+                                onRestoreFile = { controller.navigate(Routes.import(it)) },
+                            )
+                        }
                     }
                 }
             }

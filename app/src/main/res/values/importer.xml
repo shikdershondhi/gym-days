@@ -1,0 +1,20 @@
+<resources>
+    <string name="share_routine">Share</string>
+    <string name="import_routine">Import</string>
+    <string name="import_preview_title">Import a routine</string>
+    <string name="import_days_exercises">%1$d days, %2$d exercises</string>
+    <string name="import_author">By %1$s</string>
+    <string name="import_backup_title">This is a full backup</string>
+    <string name="import_backup_date">Made on %1$s</string>
+    <string name="restore_ellipsis">Restore…</string>
+    <string name="restore_dialog">Restore will replace ALL your routines, history and profile on this phone with the backup from %1$s. Export your current data first?</string>
+    <string name="export_first">Export first</string>
+    <string name="restore_anyway">Restore anyway</string>
+    <string name="close">Close</string>
+    <string name="share_chooser_title">Share with</string>
+    <string name="share_failed">Couldn\'t create the file to share.</string>
+    <string name="restored_done">Backup restored.</string>
+    <string name="backup_section_title">Backup</string>
+    <string name="export_full_backup">Export full backup</string>
+    <string name="restore_from_file">Restore from file</string>
+</resources>

@@ -1,5 +1,8 @@
 package com.gymdays.app.ui.routines
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -36,15 +39,19 @@ import kotlinx.coroutines.launch
 fun RoutinesScreen(
     vm: RoutinesViewModel,
     open: (String) -> Unit,
+    onShare: (String) -> Unit = {},
+    onImport: (Uri) -> Unit = {},
 ) {
     val cards by vm.cards.collectAsState(emptyList())
     val pending by vm.pendingDelete.collectAsState()
     val scope = rememberCoroutineScope()
     var naming by rememberSaveable { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(onImport) }
     Scaffold(floatingActionButton = {
         FloatingActionButton(onClick = { naming = "" }) { Text(stringResource(R.string.new_routine)) }
     }) { padding ->
         LazyColumn(Modifier.padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Action(stringResource(R.string.import_routine)) { picker.launch(arrayOf("*/*")) } }
             items(cards, key = { it.routine.id }) { card ->
                 val item = card.routine
                 var menu by remember { mutableStateOf(false) }
@@ -62,6 +69,7 @@ fun RoutinesScreen(
                         DropdownMenu(menu, { menu = false }) {
                             listOf(
                                 R.string.set_active,
+                                R.string.share_routine,
                                 R.string.duplicate_routine,
                                 R.string.rename_routine,
                                 R.string.delete_routine,
@@ -70,6 +78,7 @@ fun RoutinesScreen(
                                     menu = false
                                     when (action) {
                                         R.string.set_active -> scope.launch { vm.setActive(item.id) }
+                                        R.string.share_routine -> onShare(item.id)
                                         R.string.duplicate_routine -> scope.launch { vm.duplicate(item.id) }
                                         R.string.rename_routine -> naming = item.id
                                         else -> vm.requestDelete(item)

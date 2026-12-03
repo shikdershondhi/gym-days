@@ -9,7 +9,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.gymdays.app.data.db.entities.ExerciseSource
 import com.gymdays.app.data.profile.ProfileRepository
-import com.gymdays.app.data.profile.profileStore
 import com.gymdays.app.data.repo.RepoFixture
 import com.gymdays.app.data.repo.RoutineWithDays
 import com.gymdays.app.domain.ImageUrlPolicy
@@ -18,6 +17,7 @@ import com.gymdays.app.domain.YouTubeLinks
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -39,7 +39,11 @@ import java.util.zip.ZipFile
 class ImportServiceTest : RepoFixture() {
     @get:Rule val temp = TemporaryFolder()
     private val context: Context get() = RuntimeEnvironment.getApplication()
-    private val profile get() = ProfileRepository(context.profileStore, db)
+    private val profileHolder by lazy { TestProfile(temp.root, db) }
+    private val profile get() = profileHolder.repo
+
+    @After fun stopProfile() = profileHolder.close()
+
     private val writer get() = GymDaysWriter(db, profile, context)
     private val service get() = service(profile)
     private val importRoot get() = File(context.cacheDir, "import")
