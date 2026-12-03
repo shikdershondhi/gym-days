@@ -14,6 +14,12 @@ import java.time.LocalDate
 
 @Dao
 interface SessionDao {
+    @Query("SELECT * FROM session")
+    suspend fun allSessionRows(): List<SessionEntity>
+
+    @Query("SELECT * FROM session_entry")
+    suspend fun allSessionEntryRows(): List<SessionEntryEntity>
+
     @Query("SELECT * FROM session WHERE id=:id")
     suspend fun session(id: String): SessionEntity?
 

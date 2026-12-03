@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CycleDao {
+    @Query("SELECT * FROM cycle")
+    suspend fun allCycleRows(): List<CycleEntity>
+
     @Upsert
     suspend fun upsert(value: CycleEntity)
 

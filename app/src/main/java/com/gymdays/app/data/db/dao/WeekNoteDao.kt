@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WeekNoteDao {
+    @Query("SELECT * FROM week_note")
+    suspend fun allWeekNoteRows(): List<WeekNoteEntity>
+
     @Upsert
     suspend fun upsert(value: WeekNoteEntity)
 

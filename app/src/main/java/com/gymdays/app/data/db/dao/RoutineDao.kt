@@ -12,6 +12,12 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface RoutineDao {
+    @Query("SELECT * FROM routine_exercise")
+    suspend fun allRoutineExerciseRows(): List<RoutineExerciseEntity>
+
+    @Query("SELECT * FROM routine_day")
+    suspend fun allRoutineDayRows(): List<RoutineDayEntity>
+
     @Query("SELECT * FROM routine WHERE id=:id")
     suspend fun routine(id: String): RoutineEntity
 
