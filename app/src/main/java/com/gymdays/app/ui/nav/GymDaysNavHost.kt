@@ -4,9 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -22,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -50,13 +46,17 @@ import com.gymdays.app.ui.library.LibraryPickScreen
 import com.gymdays.app.ui.library.LibraryPickViewModel
 import com.gymdays.app.ui.onboarding.OnboardingScreen
 import com.gymdays.app.ui.onboarding.OnboardingViewModel
+import com.gymdays.app.ui.profile.ProfileScreen
+import com.gymdays.app.ui.profile.ProfileViewModel
 import com.gymdays.app.ui.routines.RoutineEditorScreen
 import com.gymdays.app.ui.routines.RoutineEditorViewModel
 import com.gymdays.app.ui.routines.RoutinesScreen
 import com.gymdays.app.ui.routines.RoutinesViewModel
 import com.gymdays.app.ui.session.SessionScreen
 import com.gymdays.app.ui.session.SessionViewModel
-import com.gymdays.app.ui.settings.BackupSection
+import com.gymdays.app.ui.settings.LicensesScreen
+import com.gymdays.app.ui.settings.SettingsScreen
+import com.gymdays.app.ui.settings.SettingsViewModel
 import com.gymdays.app.ui.today.TodayScreen
 import com.gymdays.app.ui.today.TodayViewModel
 import kotlinx.coroutines.CancellationException
@@ -254,20 +254,19 @@ fun GymDaysNavHost(
                 val vm: CustomExerciseViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
                 CustomExerciseScreen(vm) { controller.popBackStack(Routes.LIBRARY_PICK, inclusive = true) }
             }
-            tabs.filter { it.route == Routes.PROFILE }.forEach { tab ->
-                composable(tab.route) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.placeholder, stringResource(tab.label)))
-                            // Until the Settings screen lands, the backup controls live on the Profile tab.
-                            BackupSection(
-                                onExport = { share { shareVm.backupChooser(shareTitle) } },
-                                onRestoreFile = { controller.navigate(Routes.import(it)) },
-                            )
-                        }
-                    }
-                }
+            composable(Routes.PROFILE) {
+                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                val vm: ProfileViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                ProfileScreen(vm) { controller.navigate(Routes.SETTINGS) }
             }
+            composable(Routes.SETTINGS) {
+                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                val vm: SettingsViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                SettingsScreen(vm, {
+                    controller.navigate("licenses")
+                }, { share { shareVm.backupChooser(shareTitle) } }, { controller.navigate(Routes.import(it)) })
+            }
+            composable("licenses") { LicensesScreen() }
         }
     }
 }

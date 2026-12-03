@@ -58,10 +58,11 @@ class ProfileRepository
 
         suspend fun update(transform: (Profile) -> Profile) {
             store.edit { p ->
-                val next = transform(read(p))
+                val current = read(p)
+                val next = transform(current)
                 p[name] = next.displayName.trim().take(40)
                 p[unit] = next.unit.name
-                p[onboarded] = next.onboarded
+                if (next.onboarded != current.onboarded) p[onboarded] = next.onboarded
                 if (next.photoPath == null) p.remove(photo) else p[photo] = next.photoPath
                 if (next.heightCm == null) p.remove(height) else p[height] = next.heightCm
                 if (next.gymName == null) p.remove(gym) else p[gym] = next.gymName

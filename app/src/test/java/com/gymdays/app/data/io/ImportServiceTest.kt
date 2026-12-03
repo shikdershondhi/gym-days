@@ -71,6 +71,53 @@ class ImportServiceTest : RepoFixture() {
             .also { Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
             .toByteArray()
 
+    private val profileVm get() =
+        com.gymdays.app.ui.profile
+            .ProfileViewModel(profile, context, clock)
+
+    private suspend fun pickPhoto(): String {
+        val uri = Uri.parse("content://test.provider/photo${counter++}")
+        shadowOf(context.contentResolver).registerInputStream(uri, png().inputStream())
+        profileVm.photo(uri)
+        return requireNotNull(profile.profile.first().photoPath)
+    }
+
+    @Test fun replaceDeletesOldPhoto() =
+        runBlocking {
+            val old = pickPhoto()
+            val new = pickPhoto()
+            assertTrue(File(context.filesDir, new).isFile)
+            assertFalse(File(context.filesDir, old).exists())
+        }
+
+    @Test fun clearDeletesOldPhoto() =
+        runBlocking {
+            val old = pickPhoto()
+            profileVm.photo(null)
+            assertEquals(null, profile.profile.first().photoPath)
+            assertFalse(File(context.filesDir, old).exists())
+        }
+
+    @Test fun oddRefIsNeverDeleted() =
+        runBlocking {
+            val keep = File(context.filesDir, "keep").apply { writeText("synthetic") }
+            profile.update { it.copy(photoPath = "media/../keep") }
+            profileVm.photo(null)
+            assertEquals("synthetic", keep.readText())
+        }
+
+    @Test fun pickedProfilePhotoRoundTrips() =
+        runBlocking {
+            val old = pickPhoto()
+            val bytes = entriesOf(writer.exportBackup(temp.root))
+            profileVm.photo(null)
+            service.restoreBackup(preview(bytes) as ReadResult.Backup)
+            val restored = requireNotNull(profile.profile.first().photoPath)
+            assertNotEquals(old, restored)
+            assertTrue(ImageUrlPolicy.isLocalPhoto(restored))
+            assertNotNull(BitmapFactory.decodeFile(File(context.filesDir, restored).path))
+        }
+
     private fun entriesOf(file: File): ByteArray =
         ZipFile(file).use { zip ->
             ZipFixture.zip(
