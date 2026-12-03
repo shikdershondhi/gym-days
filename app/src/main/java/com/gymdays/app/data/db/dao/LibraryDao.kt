@@ -9,6 +9,9 @@ import kotlinx.serialization.json.Json
 
 @Dao
 interface LibraryDao {
+    @Query("SELECT * FROM library_exercise ORDER BY name, id")
+    suspend fun sorted(): List<LibraryExerciseEntity>
+
     @Query("SELECT count(*) FROM library_exercise")
     suspend fun count(): Int
 
