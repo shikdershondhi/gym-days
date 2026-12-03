@@ -31,6 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymdays.app.R
 import kotlinx.coroutines.launch
@@ -52,6 +54,7 @@ fun RoutinesScreen(
     }) { padding ->
         LazyColumn(Modifier.padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Action(stringResource(R.string.import_routine)) { picker.launch(arrayOf("*/*")) } }
+            if (cards.isEmpty()) item { Text("No routines yet. Choose New routine or import a routine.") }
             items(cards, key = { it.routine.id }) { card ->
                 val item = card.routine
                 var menu by remember { mutableStateOf(false) }
@@ -65,7 +68,16 @@ fun RoutinesScreen(
                                 label = { Text(stringResource(R.string.active_routine)) },
                             )
                         }
-                        Action(stringResource(R.string.options)) { menu = true }
+                        TextButton(
+                            onClick = { menu = true },
+                            modifier =
+                                Modifier.semantics {
+                                    contentDescription =
+                                        "Options for ${item.name}"
+                                },
+                        ) {
+                            Text(stringResource(R.string.options))
+                        }
                         DropdownMenu(menu, { menu = false }) {
                             listOf(
                                 R.string.set_active,

@@ -62,7 +62,7 @@ fun RoutineEditorScreen(
                 var focus by rememberSaveable(day.focus) { mutableStateOf(day.focus.orEmpty()) }
                 OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.day_name)) })
                 OutlinedTextField(focus, { focus = it }, label = { Text(stringResource(R.string.day_focus)) })
-                Action(stringResource(android.R.string.ok), name.isNotBlank()) { scope.launch { vm.editDay(day.id, name, focus) } }
+                Action("Save day: ${day.name}", name.isNotBlank()) { scope.launch { vm.editDay(day.id, name, focus) } }
                 Action(stringResource(R.string.remove_day)) { scope.launch { vm.requestDayDelete(day.id) } }
             }
             section.exercises.forEachIndexed { index, entry ->
@@ -79,7 +79,7 @@ fun RoutineEditorScreen(
                     OutlinedTextField(reps, { reps = it }, label = { Text(stringResource(R.string.slot_reps)) })
                     OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.slot_note)) })
                     Action(
-                        stringResource(android.R.string.ok),
+                        "Save exercise: ${entry.exercise.name}",
                         validReps(reps),
                     ) { scope.launch { vm.updateExercise(slot.id, sets, reps, note) } }
                     Row {

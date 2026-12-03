@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymdays.app.R
 import kotlinx.coroutines.CancellationException
@@ -43,7 +45,13 @@ fun ImportPreviewScreen(
     Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (val s = state) {
-                ImportUiState.Loading, ImportUiState.Working -> CircularProgressIndicator()
+                ImportUiState.Loading, ImportUiState.Working ->
+                    CircularProgressIndicator(
+                        Modifier.semantics {
+                            contentDescription =
+                                "Processing file"
+                        },
+                    )
                 is ImportUiState.RoutineReady -> {
                     Text(stringResource(R.string.import_preview_title), style = MaterialTheme.typography.labelLarge)
                     Text(s.name, style = MaterialTheme.typography.headlineSmall)

@@ -67,7 +67,7 @@ fun SessionScreen(
                                 },
                         ) { Text("›") }
                     }
-                    TextButton(onClick = {
+                    TextButton(modifier = Modifier.semantics { contentDescription = "Edit weight for ${row.name}" }, onClick = {
                         error = null
                         edit = row.entryId
                     }) {

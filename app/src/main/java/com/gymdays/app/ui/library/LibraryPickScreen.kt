@@ -56,9 +56,10 @@ fun LibraryPickScreen(
         Filters(muscles, muscle) { vm.muscle.value = it }
         Filters(equipmentList, equipment) { vm.equipment.value = it }
         LazyColumn {
+            if (results.isEmpty()) item { Text("No matching exercises") }
             items(results, key = { it.id }) { item ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { selected = item.id }) {
-                    item.images.firstOrNull()?.let { ExerciseImage(ImageUrlPolicy.freeExerciseDbUrl(it), item.name, Modifier.size(56.dp)) }
+                    item.images.firstOrNull()?.let { ExerciseImage(ImageUrlPolicy.freeExerciseDbUrl(it), null, Modifier.size(56.dp)) }
                     Column {
                         Text(item.name)
                         item.equipment?.let { Text(it) }

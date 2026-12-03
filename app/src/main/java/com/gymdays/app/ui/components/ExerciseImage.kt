@@ -25,7 +25,7 @@ internal fun imageModel(ref: String): String =
 @Composable
 fun ExerciseImage(
     ref: String,
-    contentDescription: String,
+    contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
     SubcomposeAsyncImage(
