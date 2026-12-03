@@ -12,6 +12,18 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface RoutineDao {
+    @Query("SELECT * FROM routine WHERE id=:id")
+    suspend fun routine(id: String): RoutineEntity
+
+    @Query("SELECT * FROM routine_day WHERE id=:id")
+    suspend fun day(id: String): RoutineDayEntity
+
+    @Query("SELECT * FROM routine_exercise WHERE id=:id")
+    suspend fun slot(id: String): RoutineExerciseEntity
+
+    @Query("SELECT COUNT(*) FROM session WHERE dayId=:dayId")
+    suspend fun sessionCountForDay(dayId: String): Int
+
     @Upsert
     suspend fun upsert(value: RoutineEntity)
 

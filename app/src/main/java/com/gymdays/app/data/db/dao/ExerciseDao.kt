@@ -8,6 +8,12 @@ import com.gymdays.app.data.db.entities.ExerciseEntity
 
 @Dao
 interface ExerciseDao {
+    @Query("SELECT * FROM exercise WHERE id=:id")
+    fun observe(id: String): kotlinx.coroutines.flow.Flow<ExerciseEntity?>
+
+    @Query("SELECT * FROM exercise WHERE libraryId=:libraryId ORDER BY createdAt,id LIMIT 1")
+    suspend fun fromLibrary(libraryId: String): ExerciseEntity?
+
     @Upsert
     suspend fun upsert(value: ExerciseEntity)
 

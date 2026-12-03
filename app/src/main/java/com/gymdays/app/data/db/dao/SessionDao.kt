@@ -14,6 +14,44 @@ import java.time.LocalDate
 
 @Dao
 interface SessionDao {
+    @Query("SELECT * FROM session WHERE id=:id")
+    suspend fun session(id: String): SessionEntity?
+
+    @Query("SELECT * FROM session WHERE routineId=:routineId ORDER BY date DESC, startedAt DESC")
+    fun sessions(routineId: String): Flow<List<SessionEntity>>
+
+    @Query("UPDATE session_entry SET done=:done WHERE id=:id")
+    suspend fun setDone(
+        id: String,
+        done: Boolean,
+    )
+
+    @Query("UPDATE session_entry SET weightKg=:kg, weightEntered=:text, weightKind=:kind WHERE id=:id")
+    suspend fun setWeight(
+        id: String,
+        kg: Double?,
+        text: String,
+        kind: com.gymdays.app.data.db.entities.WeightKind,
+    )
+
+    @Query("UPDATE session_entry SET note=:note WHERE id=:id")
+    suspend fun setEntryNote(
+        id: String,
+        note: String?,
+    )
+
+    @Query("UPDATE session SET note=:note WHERE id=:id")
+    suspend fun setSessionNote(
+        id: String,
+        note: String?,
+    )
+
+    @Query("UPDATE session SET finishedAt=COALESCE(finishedAt,:now) WHERE id=:id")
+    suspend fun finish(
+        id: String,
+        now: Long,
+    )
+
     @Query("SELECT * FROM session WHERE dayId = :dayId AND date = :date")
     suspend fun find(
         dayId: String,
