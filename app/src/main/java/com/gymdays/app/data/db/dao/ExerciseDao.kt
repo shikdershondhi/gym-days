@@ -1,0 +1,19 @@
+package com.gymdays.app.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Query
+import androidx.room.Upsert
+import com.gymdays.app.data.db.entities.ExerciseEntity
+
+@Dao
+interface ExerciseDao {
+    @Upsert
+    suspend fun upsert(value: ExerciseEntity)
+
+    @Delete
+    suspend fun delete(value: ExerciseEntity)
+
+    @Query("SELECT * FROM exercise WHERE id = :id")
+    suspend fun byId(id: String): ExerciseEntity?
+}
