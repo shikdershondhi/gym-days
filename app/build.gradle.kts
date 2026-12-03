@@ -57,6 +57,7 @@ dependencies {
     implementation(libs.roomKtx)
     implementation(libs.datastore)
     implementation(libs.coil)
+    implementation(libs.coilNetwork)
     implementation(libs.json)
     implementation(libs.coroutines)
     implementation(libs.youtube)

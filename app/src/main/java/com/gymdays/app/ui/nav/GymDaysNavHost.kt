@@ -29,6 +29,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.gymdays.app.R
+import com.gymdays.app.ui.guide.GuideScreen
+import com.gymdays.app.ui.guide.GuideViewModel
 import com.gymdays.app.ui.onboarding.OnboardingScreen
 import com.gymdays.app.ui.onboarding.OnboardingViewModel
 import com.gymdays.app.ui.session.SessionScreen
@@ -129,7 +131,11 @@ fun GymDaysNavHost(onboarding: OnboardingViewModel) {
                     scope.launch { messages.showSnackbar("Workout saved") }
                 })
             }
-            composable("guide/{exerciseId}") { Text("Exercise guide") }
+            composable("guide/{exerciseId}") {
+                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                val vm: GuideViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                GuideScreen(vm, { controller.navigate(Routes.exerciseHistory(it)) }, { scope.launch { messages.showSnackbar(it) } })
+            }
             tabs.filter { it.route != Routes.TODAY }.forEach { tab ->
                 composable(tab.route) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
