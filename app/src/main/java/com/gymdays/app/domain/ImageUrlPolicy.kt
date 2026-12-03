@@ -8,6 +8,10 @@ object ImageUrlPolicy {
     private const val FREE_EXERCISE_DB = "/yuhonas/free-exercise-db/"
     private const val ILLUSTRATIONS = "/hitmanrepo/open-exercise-illustrations/"
 
+    private val localPhoto = Regex("""media/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg""")
+
+    fun isLocalPhoto(ref: String): Boolean = localPhoto.matches(ref)
+
     fun isAllowedRemote(url: String): Boolean {
         val uri =
             try {

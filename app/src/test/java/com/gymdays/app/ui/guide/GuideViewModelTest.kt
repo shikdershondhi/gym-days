@@ -65,7 +65,8 @@ class GuideViewModelTest : RepoFixture() {
                     "asset://builtin/images/../secret.jpg",
                     "asset://other/0.jpg",
                 )
-            val id = exercises.createCustom("Example", emptyList(), refs, null)
+            val id = exercise
+            db.exerciseDao().upsert(requireNotNull(db.exerciseDao().byId(id)).copy(imageRefs = refs))
             assertTrue(
                 model(id)
                     .ui
@@ -80,9 +81,11 @@ class GuideViewModelTest : RepoFixture() {
             val allowed =
                 listOf(
                     "asset://builtin/images/curl/0.jpg",
+                    "media/00000000-0000-0000-0000-000000000001.jpg",
                     "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Curl/0.jpg",
                 )
-            val id = exercises.createCustom("Example", emptyList(), allowed + "https://example.org/a.jpg", null)
+            val id = exercise
+            db.exerciseDao().upsert(requireNotNull(db.exerciseDao().byId(id)).copy(imageRefs = allowed + "https://example.org/a.jpg"))
             assertEquals(allowed, model(id).ui.first()!!.images)
         }
 

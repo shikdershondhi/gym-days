@@ -53,7 +53,12 @@ class ExerciseRepository
             imageRefs: List<String>,
             videoUrl: String?,
         ): String {
-            val link = videoUrl?.let { requireNotNull(YouTubeLinks.parse(it)) }
+            require(name.isNotBlank() && name.length <= 100) { "Enter a name of up to 100 characters." }
+            require(cues.joinToString("\n").length <= 2000) { "Limit cues to 2000 characters." }
+            require(imageRefs.size <= 4 && imageRefs.all { ImageUrlPolicy.isLocalPhoto(it) || ImageUrlPolicy.isAllowedRemote(it) }) {
+                "Choose up to four supported photos."
+            }
+            val link = videoUrl?.let { requireNotNull(YouTubeLinks.parse(it)) { "Enter a valid YouTube link." } }
             val now = clock.millis()
             val item =
                 ExerciseEntity(

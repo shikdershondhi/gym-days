@@ -150,6 +150,15 @@ class RoutineRepository
             days.forEachIndexed { index, item -> dao.upsert(item.copy(position = index)) }
         }
 
+        /** Resolves the catalog item and inserts its day slot in a single transaction. */
+        suspend fun addCatalogExercise(
+            dayId: String,
+            sets: Int,
+            reps: Int?,
+            repsText: String?,
+            resolveExercise: suspend () -> String,
+        ): String = db.withTransaction { addExercise(dayId, resolveExercise(), sets, reps, repsText) }
+
         suspend fun addExercise(
             dayId: String,
             exerciseId: String,

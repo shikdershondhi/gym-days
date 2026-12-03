@@ -32,7 +32,7 @@ internal fun isDisplayableImage(ref: String): Boolean =
         val parts = ref.removePrefix(ASSET_IMAGES).split('/')
         parts.all { it.isNotEmpty() && it != "." && it != ".." && '%' !in it && '\\' !in it && !it.any(Char::isISOControl) }
     } else {
-        ImageUrlPolicy.isAllowedRemote(ref)
+        ImageUrlPolicy.isLocalPhoto(ref) || ImageUrlPolicy.isAllowedRemote(ref)
     }
 
 @HiltViewModel

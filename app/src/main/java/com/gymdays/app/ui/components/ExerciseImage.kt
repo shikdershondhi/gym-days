@@ -9,9 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import coil3.compose.SubcomposeAsyncImage
+import com.gymdays.app.domain.ImageUrlPolicy
+import java.io.File
 
 private const val ASSET_SCHEME = "asset://"
 
@@ -26,7 +29,7 @@ fun ExerciseImage(
     modifier: Modifier = Modifier,
 ) {
     SubcomposeAsyncImage(
-        model = imageModel(ref),
+        model = if (ImageUrlPolicy.isLocalPhoto(ref)) File(LocalContext.current.filesDir, ref) else imageModel(ref),
         contentDescription = contentDescription,
         modifier = modifier,
         contentScale = ContentScale.Fit,
