@@ -29,11 +29,11 @@ import com.gymdays.app.R
 import com.gymdays.app.data.io.ImageSanitizer
 import com.gymdays.app.ui.components.ExerciseImage
 import com.gymdays.app.ui.routines.Action
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.util.UUID
 
 @Composable
@@ -70,9 +70,9 @@ fun CustomExerciseScreen(
                             true
                     }
                 if (success) vm.keepPhoto(ref) else photoError = true
-            } catch (_: IOException) {
-                photoError = true
-            } catch (_: SecurityException) {
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
                 photoError = true
             } finally {
                 if (ref !in vm.draftPhotos.value) File(context.filesDir, ref).delete()

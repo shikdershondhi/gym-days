@@ -52,7 +52,8 @@ class CustomExerciseViewModel
         ): Boolean =
             try {
                 routines.addCatalogExercise(day, 3, 12, null) {
-                    exercises.createCustom(name, cues.lines(), photos, video.trim().ifBlank { null })
+                    val cueLines = cues.lines().map(String::trim).filter(String::isNotEmpty)
+                    exercises.createCustom(name.trim(), cueLines, photos, video.trim().ifBlank { null })
                 }
                 args["photos"] = arrayListOf<String>()
                 true
