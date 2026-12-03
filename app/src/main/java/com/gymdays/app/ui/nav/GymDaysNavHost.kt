@@ -31,6 +31,8 @@ import androidx.navigation.compose.rememberNavController
 import com.gymdays.app.R
 import com.gymdays.app.ui.guide.GuideScreen
 import com.gymdays.app.ui.guide.GuideViewModel
+import com.gymdays.app.ui.history.HistoryScreen
+import com.gymdays.app.ui.history.HistoryViewModel
 import com.gymdays.app.ui.onboarding.OnboardingScreen
 import com.gymdays.app.ui.onboarding.OnboardingViewModel
 import com.gymdays.app.ui.session.SessionScreen
@@ -136,7 +138,17 @@ fun GymDaysNavHost(onboarding: OnboardingViewModel) {
                 val vm: GuideViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
                 GuideScreen(vm, { controller.navigate(Routes.exerciseHistory(it)) }, { scope.launch { messages.showSnackbar(it) } })
             }
-            tabs.filter { it.route != Routes.TODAY }.forEach { tab ->
+            composable("exercise-history/{exerciseId}") { Text("Exercise history") }
+            composable(Routes.HISTORY) {
+                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                val vm: HistoryViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                HistoryScreen(
+                    vm,
+                    { day, date -> controller.navigate(Routes.session(day, date)) },
+                    { controller.navigate(Routes.exerciseHistory(it)) },
+                )
+            }
+            tabs.filter { it.route != Routes.TODAY && it.route != Routes.HISTORY }.forEach { tab ->
                 composable(tab.route) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.placeholder, stringResource(tab.label)))
