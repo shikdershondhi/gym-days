@@ -42,7 +42,7 @@ object YouTubeLinks {
                 else -> null
             }
         if (id == null || !videoId.matches(id)) return null
-        val start = query["t"]?.let { parseSeconds(it) ?: return null }
+        val start = query["t"]?.let(::parseSeconds)
         return YouTubeLink(id, start)
     }
 

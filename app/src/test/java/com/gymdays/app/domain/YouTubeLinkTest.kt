@@ -5,6 +5,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class YouTubeLinkTest {
+    @Test fun unparseableStartIsIgnoredNotRejected() {
+        for (start in listOf("1h2m3s", "")) {
+            assertEquals(YouTubeLink("UFs6E3Ti1jg", null), YouTubeLinks.parse("https://youtu.be/UFs6E3Ti1jg?t=$start"))
+        }
+    }
+
     @Test fun parsesWatchWithStart() {
         assertEquals(YouTubeLink("UFs6E3Ti1jg", 569), YouTubeLinks.parse("https://www.youtube.com/watch?v=UFs6E3Ti1jg&t=569s"))
     }
