@@ -164,10 +164,16 @@ fun GymDaysNavHost(
     val current = entry?.destination?.route
 
     fun selectTab(tab: Tab) {
+        // Switching tabs always opens the destination in its default state: nothing is saved or restored, and
+        // arriving back on Today recreates it (inclusive pop) so its chosen date also resets.
+        val resetToday = tab.route == Routes.TODAY && current != Routes.TODAY
         controller.navigate(tab.route) {
-            popUpTo(Routes.TODAY) { saveState = true }
+            popUpTo(Routes.TODAY) {
+                inclusive = resetToday
+                saveState = false
+            }
             launchSingleTop = true
-            restoreState = true
+            restoreState = false
         }
     }
     Scaffold(

@@ -57,4 +57,29 @@ class NavShellTest {
             compose.onNodeWithText("App settings").assertDoesNotExist()
         }
     }
+
+    @Test
+    fun switchingTabsResetsTheLeftTabToItsDefaultView() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        runBlocking { context.profileStore.data.first() }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(10000) {
+                listOf("Skip", "Today").any { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+            }
+            if (compose.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithText("Skip").performClick()
+                compose.waitUntil(10000) { compose.onAllNodesWithText("Today").fetchSemanticsNodes().isNotEmpty() }
+            }
+            compose.onNodeWithText("History").performClick()
+            compose.waitUntil(10000) { compose.onAllNodesWithText("Sessions").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Grid").assertIsSelected()
+            compose.onNodeWithText("Sessions").performClick()
+            compose.onNodeWithText("Sessions").assertIsSelected()
+            compose.onNodeWithText("Routines").performClick()
+            compose.waitUntil(10000) { compose.onAllNodesWithText("Your routines").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("History").performClick()
+            compose.waitUntil(10000) { compose.onAllNodesWithText("Grid").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Grid").assertIsSelected()
+        }
+    }
 }
