@@ -35,7 +35,7 @@ The release workflow (`.github/workflows/release.yml`) runs when a tag starting 
 
 1. Bump `versionCode` (must increase every release) and `versionName` in `app/build.gradle.kts`.
 2. Merge to the default branch and check CI is green.
-3. Tag and push:
+3. Run `gh workflow run release.yml --ref main` to build a signed candidate. Download the APK from the workflow run's artifacts and complete the device checks below. Tag the tested commit when ready to publish:
 
    ```
    git tag v1.0.0
@@ -51,6 +51,6 @@ The release workflow (`.github/workflows/release.yml`) runs when a tag starting 
 
 ## Before the first public release
 
-- The in-app Licenses screen shows license names only. MIT and Apache-2.0 require the copyright and permission notice and license text to be bundled; verify each dependency's license and version from its POM.
+- The Licenses & credits screen includes the release dependency inventory and notices in `app/src/main/res/raw/third_party_notices.txt`. Refresh them when dependency versions change.
 - Run the QA checklist on a device (TalkBack, share sheet, file picker, Open-with, restore UI).
 - Smoke-test a signed release build, not only debug: open each screen that uses serialization (import, export, share), Room and the YouTube player. R8 problems only appear in minified builds, and `app/proguard-rules.pro` has not been proven on a device yet.
