@@ -2,6 +2,8 @@ package com.gymdays.app.ui.routines
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import com.gymdays.app.data.io.MAX_NAME
+import com.gymdays.app.data.io.MIN_DATE
 import com.gymdays.app.data.repo.RoutineRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +46,7 @@ class RoutineEditorViewModel
         }
 
         suspend fun rename(name: String) {
-            if (name.isNotBlank() && name.length <= 100) repo.rename(id, name.trim())
+            if (name.isNotBlank() && name.length <= MAX_NAME) repo.rename(id, name.trim())
         }
 
         suspend fun cycleWeeks(weeks: Int) {
@@ -52,7 +54,7 @@ class RoutineEditorViewModel
         }
 
         suspend fun startCycle(date: LocalDate) {
-            if (date <= today) repo.startNewCycle(id, date)
+            if (date in MIN_DATE..today) repo.startNewCycle(id, date)
         }
 
         suspend fun addDay(name: String) {

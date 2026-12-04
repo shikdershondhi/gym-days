@@ -40,18 +40,9 @@ sealed interface ReadResult {
     ) : ReadResult
 }
 
-private const val MAX_ARCHIVE_BYTES = 25L * 1024 * 1024
-private const val MAX_TOTAL_BYTES = 60L * 1024 * 1024
-private const val MAX_ENTRY_BYTES = 10L * 1024 * 1024
-private const val MAX_MANIFEST_BYTES = 64L * 1024
-private const val MAX_ENTRIES = 500
-private const val MAX_RATIO = 100
-
 /** Real files nest about six levels deep; anything past this is hostile and is refused before any parser sees it. */
 private const val MAX_JSON_DEPTH = 32
 
-/** Ratio is only meaningful for entries big enough to matter; small ones are bounded by the size caps. */
-private const val RATIO_FLOOR_BYTES = 1024L * 1024
 private val ENTRY_NAME = Regex("manifest\\.json|routine\\.json|backup\\.json|media/[0-9a-f-]{36}\\.(?:jpg|png|webp)")
 
 private class Reject(

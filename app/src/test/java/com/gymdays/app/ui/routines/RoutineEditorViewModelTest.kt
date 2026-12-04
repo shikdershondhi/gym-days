@@ -1,6 +1,7 @@
 package com.gymdays.app.ui.routines
 
 import androidx.lifecycle.SavedStateHandle
+import com.gymdays.app.data.io.MIN_DATE
 import com.gymdays.app.data.repo.RepoFixture
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -11,6 +12,21 @@ import org.junit.Test
 
 class RoutineEditorViewModelTest : RepoFixture() {
     private fun model() = RoutineEditorViewModel(SavedStateHandle(mapOf("id" to routine)), routines, clock)
+
+    @Test fun startCycleEnforcesLowerBound() =
+        runBlocking {
+            model().startCycle(MIN_DATE.minusDays(1))
+            assertTrue(db.cycleDao().allCycleRows().isEmpty())
+            model().startCycle(MIN_DATE)
+            assertEquals(
+                MIN_DATE,
+                db
+                    .cycleDao()
+                    .allCycleRows()
+                    .single()
+                    .startDate,
+            )
+        }
 
     @Test fun setsOutOfRangeRejected() =
         runBlocking {

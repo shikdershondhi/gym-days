@@ -2,6 +2,7 @@ package com.gymdays.app.data.repo
 
 import com.gymdays.app.data.db.GymDaysDatabase
 import com.gymdays.app.data.db.entities.WeekNoteEntity
+import com.gymdays.app.data.io.MAX_TEXT
 import com.gymdays.app.domain.CycleMath
 import com.gymdays.app.domain.GridBuilder
 import com.gymdays.app.domain.GridCellValue
@@ -58,7 +59,7 @@ class HistoryRepository
             cycleId: String,
             week: Int,
             text: String,
-        ) = db.weekNoteDao().upsert(WeekNoteEntity(cycleId, "", week, text))
+        ) = db.weekNoteDao().upsert(WeekNoteEntity(cycleId, "", week, text.take(MAX_TEXT)))
 
         fun exerciseHistory(exerciseId: String) = dao.entriesForExercise(exerciseId)
 

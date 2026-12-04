@@ -6,13 +6,13 @@ import com.gymdays.app.data.db.entities.CycleEntity
 import com.gymdays.app.data.db.entities.RoutineDayEntity
 import com.gymdays.app.data.db.entities.RoutineEntity
 import com.gymdays.app.data.db.entities.RoutineExerciseEntity
+import com.gymdays.app.data.io.MAX_NAME
+import com.gymdays.app.data.io.MAX_TEXT
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
-
-private const val MAX_NAME_LENGTH = 100
 
 class RoutineRepository
     @Inject
@@ -46,12 +46,13 @@ class RoutineRepository
 
         suspend fun uniqueName(base: String): String {
             val names = observeAll().first().map { it.name }.toSet()
-            if (base !in names) return base
+            val bounded = base.take(MAX_NAME)
+            if (bounded !in names) return bounded
             // Suffixed names stay within the 100-character name limit the import validator enforces.
             return generateSequence(2) { it + 1 }
                 .map { n ->
                     val suffix = " ($n)"
-                    base.take(MAX_NAME_LENGTH - suffix.length) + suffix
+                    base.take(MAX_NAME - suffix.length) + suffix
                 }.first { it !in names }
         }
 
@@ -90,7 +91,7 @@ class RoutineRepository
             id: String,
             name: String,
         ) = db.withTransaction {
-            dao.upsert(dao.routine(id).copy(name = name, updatedAt = clock.millis()))
+            dao.upsert(dao.routine(id).copy(name = name.take(MAX_NAME), updatedAt = clock.millis()))
         }
 
         suspend fun setCycleWeeks(
@@ -127,8 +128,8 @@ class RoutineRepository
                                 .lastOrNull()
                                 ?.position ?: -1
                         ) + 1,
-                        name,
-                        focus,
+                        name.take(MAX_NAME),
+                        focus?.take(MAX_NAME),
                     )
                 dao.upsert(day)
                 day.id
@@ -139,7 +140,7 @@ class RoutineRepository
             name: String,
             focus: String?,
         ) = db.withTransaction {
-            dao.upsert(dao.day(dayId).copy(name = name, focus = focus))
+            dao.upsert(dao.day(dayId).copy(name = name.take(MAX_NAME), focus = focus?.take(MAX_NAME)))
         }
 
         suspend fun deleteDay(dayId: String) = db.withTransaction { dao.delete(dao.day(dayId)) }
@@ -195,7 +196,7 @@ class RoutineRepository
             repsText: String?,
             note: String?,
         ) = db.withTransaction {
-            dao.upsert(dao.slot(id).copy(sets = sets, reps = reps, repsText = repsText, note = note))
+            dao.upsert(dao.slot(id).copy(sets = sets, reps = reps, repsText = repsText, note = note?.take(MAX_TEXT)))
         }
 
         suspend fun moveExercise(

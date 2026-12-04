@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.gymdays.app.R
 import com.gymdays.app.data.io.ImageSanitizer
+import com.gymdays.app.data.io.MAX_NAME
+import com.gymdays.app.data.io.MAX_TEXT
 import com.gymdays.app.ui.components.ExerciseImage
 import com.gymdays.app.ui.routines.Action
 import kotlinx.coroutines.CancellationException
@@ -95,8 +97,8 @@ fun CustomExerciseScreen(
             }
         }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.field_name)) })
-        OutlinedTextField(cues, { cues = it }, minLines = 3, label = { Text(stringResource(R.string.custom_cues)) })
+        OutlinedTextField(name, { name = it.take(MAX_NAME) }, label = { Text(stringResource(R.string.field_name)) })
+        OutlinedTextField(cues, { cues = it.take(MAX_TEXT) }, minLines = 3, label = { Text(stringResource(R.string.custom_cues)) })
         OutlinedTextField(video, { video = it }, label = { Text(stringResource(R.string.custom_video)) })
         photos.forEachIndexed { index, ref ->
             ExerciseImage(ref, stringResource(R.string.photo_number, index + 1), Modifier.size(96.dp))

@@ -2,6 +2,7 @@ package com.gymdays.app.ui.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymdays.app.data.io.MIN_DATE
 import com.gymdays.app.data.repo.HistoryRepository
 import com.gymdays.app.data.repo.RoutineRepository
 import com.gymdays.app.domain.CycleMath
@@ -83,7 +84,7 @@ class TodayViewModel
             }
 
         fun setDate(value: LocalDate) {
-            if (value <= today) date.value = value
+            if (value in MIN_DATE..today) date.value = value
         }
 
         fun startCycle(id: String) {

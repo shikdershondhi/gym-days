@@ -585,6 +585,11 @@ class ImportServiceTest : RepoFixture() {
             val before = counts()
             val routinesBefore = db.routineDao().observeRoutines().first()
             val profileBefore = profile.profile.first()
+            val orphan =
+                File(mediaRoot, "00000000-0000-0000-0000-000000000123.jpg").apply {
+                    parentFile!!.mkdirs()
+                    writeBytes(png())
+                }
             failOnInsert("session_entry")
             try {
                 service.restoreBackup(read)
@@ -595,7 +600,7 @@ class ImportServiceTest : RepoFixture() {
             assertEquals(before, counts())
             assertEquals(routinesBefore, db.routineDao().observeRoutines().first())
             assertEquals(profileBefore, profile.profile.first())
-            assertTrue("newly written photos are cleaned up", mediaFiles().isEmpty())
+            assertEquals(listOf(orphan), mediaFiles())
         }
 
     @Test fun failedRestoreLateInTransactionStillRollsBackClearedRows() =
@@ -671,5 +676,97 @@ class ImportServiceTest : RepoFixture() {
                     .first()
                     .map { it.id },
             )
+        }
+
+    @Test fun boundaryBackupRoundTripsWithClampedFields() =
+        runBlocking {
+            val name = "n".repeat(MAX_NAME)
+            val note = "t".repeat(MAX_TEXT)
+            routines.rename(routine, name + "x")
+            routines.updateDay(day, name + "x", name + "x")
+            routines.updateRoutineExercise(slot, 3, 12, null, note + "x")
+            val photos = List(MAX_IMAGES) { "media/${java.util.UUID.randomUUID()}.jpg" }
+            photos.forEach {
+                File(context.filesDir, it).apply {
+                    parentFile!!.mkdirs()
+                    writeBytes(png())
+                }
+            }
+            exercises.update(db.exerciseDao().byId(exercise)!!.copy(name = name + "x", imageRefs = photos))
+            profile.update { it.copy(displayName = name, gymName = name + "x") }
+            val first = sessions.startOrResume(routine, day, MIN_DATE)
+            val cycle = db.sessionDao().session(first)!!.cycleId
+            sessions.setSessionNote(first, note + "x")
+            sessions.setEntryNote(
+                db
+                    .sessionDao()
+                    .allSessionEntryRows()
+                    .single()
+                    .id,
+                note + "x",
+            )
+            history.setWeekNote(cycle, MAX_WEEK_INDEX, note + "x")
+            routines.startNewCycle(routine, MAX_DATE.minusWeeks((MAX_WEEK_INDEX - 1).toLong()))
+            sessions.startOrResume(routine, day, MAX_DATE)
+            val read = preview(writer.exportBackup(temp.root).readBytes()) as ReadResult.Backup
+            assertEquals(emptyList<String>(), ImportValidator.validate(read.file))
+            service.restoreBackup(read)
+            val restored = db.exerciseDao().byId(exercise)!!
+            assertEquals(MAX_IMAGES, restored.imageRefs.count { File(context.filesDir, it).isFile })
+            assertEquals(name, restored.name)
+            assertEquals(name, db.routineDao().routine(routine).name)
+            assertEquals(name, db.routineDao().day(day).name)
+            assertEquals(name, db.routineDao().day(day).focus)
+            assertEquals(note, db.routineDao().slot(slot).note)
+            assertEquals(note, db.sessionDao().session(first)!!.note)
+            assertEquals(
+                note,
+                db
+                    .sessionDao()
+                    .allSessionEntryRows()
+                    .single { it.sessionId == first }
+                    .note,
+            )
+            assertEquals(
+                note,
+                db
+                    .weekNoteDao()
+                    .allWeekNoteRows()
+                    .single()
+                    .text,
+            )
+            assertEquals(name, profile.profile.first().gymName)
+            assertEquals(
+                MAX_PROFILE_NAME,
+                profile.profile
+                    .first()
+                    .displayName.length,
+            )
+        }
+
+    @Test fun sharedPhotoRestoresIndependentFilesAndSweepsOnlyOrphans() =
+        runBlocking {
+            val old = pickPhoto()
+            val keep = File(mediaRoot, "unrelated.txt").apply { writeText("synthetic") }
+            val base = ZipFixture.backup()
+            val shared = ZipFixture.PHOTO.replace(".png", ".jpg")
+            val file =
+                base.copy(
+                    exercises = base.exercises.map { it.copy(imageRefs = listOf(shared)) },
+                    profile = base.profile.copy(photoPath = shared),
+                )
+            service.restoreBackup(preview(ZipFixture.backupZip(file, mapOf(shared to png()))) as ReadResult.Backup)
+            val ref =
+                db
+                    .exerciseDao()
+                    .allExerciseRows()
+                    .first()
+                    .imageRefs
+                    .single()
+            assertNotEquals(ref, profile.profile.first().photoPath)
+            profileVm.photo(null)
+            assertTrue(File(context.filesDir, ref).isFile)
+            assertFalse(File(context.filesDir, old).exists())
+            assertTrue(keep.isFile)
         }
 }

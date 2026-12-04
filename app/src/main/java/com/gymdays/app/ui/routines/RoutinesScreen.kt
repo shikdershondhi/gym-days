@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymdays.app.R
+import com.gymdays.app.data.io.MAX_NAME
 import kotlinx.coroutines.launch
 
 @Composable
@@ -160,11 +161,11 @@ internal fun NameDialog(
     AlertDialog(onDismissRequest = cancel, title = {
         Text(title)
     }, text = {
-        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.field_name)) }, singleLine = true)
+        OutlinedTextField(name, { name = it.take(MAX_NAME) }, label = { Text(stringResource(R.string.field_name)) }, singleLine = true)
     }, confirmButton = {
         Action(
             stringResource(android.R.string.ok),
-            name.isNotBlank() && name.length <= 100,
+            name.isNotBlank() && name.length <= MAX_NAME,
         ) { save(name) }
     }, dismissButton = { Action(stringResource(android.R.string.cancel), click = cancel) })
 }

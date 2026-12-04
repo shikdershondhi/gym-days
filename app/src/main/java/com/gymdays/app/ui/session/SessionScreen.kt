@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymdays.app.data.db.entities.WeightKind
+import com.gymdays.app.data.io.MAX_TEXT
 import com.gymdays.app.domain.Weight
 import com.gymdays.app.domain.WeightUnit
 import kotlinx.coroutines.launch
@@ -33,6 +34,7 @@ fun SessionScreen(
     guide: (String) -> Unit,
     saved: () -> Unit,
 ) {
+    val openError by vm.error.collectAsState()
     val state by vm.ui.collectAsState()
     val unit by vm.unit.collectAsState(initial = WeightUnit.KG)
     val scope = rememberCoroutineScope()
@@ -40,6 +42,7 @@ fun SessionScreen(
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Text("Workout session")
+        openError?.let { Text(it) }
         val ui = state ?: return@Column
         Text("${ui.dayName} · ${ui.session.date}")
         LazyColumn(Modifier.weight(1f).testTag("entries")) {
@@ -116,7 +119,7 @@ private fun NoteField(
 ) {
     var text by remember { mutableStateOf(stored.orEmpty()) }
     OutlinedTextField(text, {
-        text = it
-        save(it)
+        text = it.take(MAX_TEXT)
+        save(text)
     }, label = { Text(label) })
 }

@@ -146,4 +146,16 @@ class SessionViewModelTest : RepoFixture() {
                     .session.date,
             )
         }
+
+    @Test fun missingDayShowsRecoveryMessage() =
+        runBlocking {
+            routines.deleteDay(day)
+            assertTrue(
+                model()
+                    .error
+                    .filterNotNull()
+                    .first()
+                    .contains("Return to Today"),
+            )
+        }
 }

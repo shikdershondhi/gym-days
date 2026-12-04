@@ -138,6 +138,8 @@ fun GymDaysNavHost(
                 context.startActivity(intent())
             } catch (failure: CancellationException) {
                 throw failure
+            } catch (failure: com.gymdays.app.data.io.ExportException) {
+                messages.showSnackbar(failure.message ?: shareFailed)
             } catch (_: Exception) {
                 messages.showSnackbar(shareFailed)
             }

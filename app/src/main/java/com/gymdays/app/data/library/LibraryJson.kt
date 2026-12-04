@@ -1,6 +1,8 @@
 package com.gymdays.app.data.library
 
 import com.gymdays.app.data.db.entities.LibraryExerciseEntity
+import com.gymdays.app.data.io.MAX_NAME
+import com.gymdays.app.data.io.SAFE_ID
 import com.gymdays.app.domain.ImageUrlPolicy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -26,7 +28,7 @@ internal object LibraryJson {
         val records = json.decodeFromString<List<Record>>(bytes.decodeToString(throwOnInvalidSequence = true))
         require(records.size in 100..5000 && records.distinctBy { it.id }.size == records.size)
         return records.map {
-            require(it.id.isNotBlank() && it.id.length <= 120 && it.name.isNotBlank() && it.name.length <= 100)
+            require(SAFE_ID.matches(it.id) && it.name.isNotBlank() && it.name.length <= MAX_NAME)
             for (path in it.images) {
                 require(imagePath.matches(path))
                 ImageUrlPolicy.freeExerciseDbUrl(path)

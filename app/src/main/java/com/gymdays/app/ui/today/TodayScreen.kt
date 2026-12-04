@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.gymdays.app.data.io.MIN_DATE
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -60,10 +61,11 @@ fun TodayScreen(
         val picker =
             rememberDatePickerState(
                 initialSelectedDateMillis = ui.date.toEpochDay() * 86400000L,
+                yearRange = MIN_DATE.year..vm.today.year,
                 selectableDates =
                     remember(max) {
                         object : SelectableDates {
-                            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= max
+                            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in MIN_DATE.toEpochDay() * 86400000L..max
                         }
                     },
             )

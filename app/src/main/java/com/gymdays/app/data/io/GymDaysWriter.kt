@@ -30,7 +30,6 @@ import javax.inject.Inject
 
 private const val ASSISTED = "asset://builtin/images/assisted-pull-up/"
 private const val ILLUSTRATIONS = "https://raw.githubusercontent.com/hitmanrepo/open-exercise-illustrations/main/images/assisted-pull-up/"
-private const val MAX_IMAGES = 4
 private const val ONE_DAY_MS = 86_400_000L
 private val BUILTIN_ASSET = Regex("asset://builtin/images/[a-z0-9-]+/[01]\\.jpg")
 
@@ -79,6 +78,7 @@ class GymDaysWriter
                             with(row) { RoutineDto(id, name, description, author, cycleWeeks, dayDtos) },
                             exercises.values.toList(),
                         )
+                    validateExport(ImportValidator.validate(file))
                     archive(dir, fileName(row.name), Kind.routine, row.author, json.encodeToString(file), media)
                 } catch (failure: Throwable) {
                     dir.deleteRecursively()
@@ -120,6 +120,7 @@ class GymDaysWriter
                             weekNotes = snapshot.weekNotes.map { it.toWeekNoteDto() },
                             profile = current.copy(photoPath = profilePhoto?.takeIf { it in media }),
                         )
+                    validateExport(ImportValidator.validate(backup))
                     archive(dir, "gymdays-backup-${LocalDate.now()}", Kind.backup, null, json.encodeToString(backup), media)
                 } catch (failure: Throwable) {
                     dir.deleteRecursively()
@@ -181,7 +182,10 @@ class GymDaysWriter
                 val source = File(context.filesDir, ref)
                 if (!source.isFile) continue
                 val target = File(dir, "media-${media.size}.tmp")
-                if (source.inputStream().use { ImageSanitizer.sanitize(it, target) }.isSuccess) media[ref] = target
+                if (source.inputStream().use { ImageSanitizer.sanitize(it, target, maxPx = 1600, quality = 80) }.isSuccess) {
+                    media[ref] =
+                        target
+                }
             }
             return media
         }
@@ -202,11 +206,24 @@ class GymDaysWriter
         ): File {
             val result = File(dir, "$name.gymdays")
             val manifest = Manifest(FORMAT, FORMAT_VERSION, kind, BuildConfig.VERSION_NAME, Instant.now().toString(), author)
+            validateExport(ImportValidator.validate(manifest))
+            val header = json.encodeToString(manifest).toByteArray()
+            val body = payload.toByteArray()
+            val sizes = media.values.map { it.length() } + listOf(header.size.toLong(), body.size.toLong())
+            if (sizes.size > MAX_ENTRIES) throw ExportException("This export has too many files. Remove some custom photos and try again.")
+            if (header.size > MAX_MANIFEST_BYTES || sizes.any { it > MAX_ENTRY_BYTES }) {
+                throw ExportException(
+                    "A file in this export exceeds the 10 MB restore limit. Reduce custom photos or saved records and try again.",
+                )
+            }
+            if (sizes.sum() > MAX_TOTAL_BYTES) throw ExportException("The unpacked export exceeds the 60 MB restore limit.")
             ZipOutputStream(result.outputStream().buffered()).use { zip ->
                 zip.putNextEntry(ZipEntry("manifest.json"))
-                zip.write(json.encodeToString(manifest).toByteArray())
+                zip.write(header)
+                // Bound the compression ratio of highly repetitive legal notes.
+                if (body.size > RATIO_FLOOR_BYTES) zip.setLevel(0)
                 zip.putNextEntry(ZipEntry("$kind.json"))
-                zip.write(payload.toByteArray())
+                zip.write(body)
                 zip.setLevel(0)
                 for ((ref, file) in media) {
                     zip.putNextEntry(ZipEntry(ref))
@@ -214,6 +231,19 @@ class GymDaysWriter
                 }
             }
             media.values.forEach { it.delete() }
+            if (result.length() >
+                MAX_ARCHIVE_BYTES
+            ) {
+                throw ExportException("Your export exceeds the 25 MB restore limit. Remove some custom photos and try again.")
+            }
             return result
         }
     }
+
+internal class ExportException(
+    message: String,
+) : Exception(message)
+
+private fun validateExport(errors: List<String>) {
+    errors.firstOrNull()?.let { throw ExportException("This export contains data Gym Days could not restore: $it") }
+}

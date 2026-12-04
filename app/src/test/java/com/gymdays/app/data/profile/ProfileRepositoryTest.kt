@@ -86,4 +86,10 @@ class ProfileRepositoryTest {
             repo.update { it.copy(displayName = "   " + "x".repeat(50) + "  ") }
             assertEquals("x".repeat(40), repo.profile.first().displayName)
         }
+
+    @Test fun corruptReadYieldsDefaultProfile() =
+        runBlocking {
+            File(folder.root, "profile.preferences_pb").writeBytes(byteArrayOf(-1, -1))
+            assertEquals(Profile("", null, null, WeightUnit.KG, null, false), open().profile.first())
+        }
 }

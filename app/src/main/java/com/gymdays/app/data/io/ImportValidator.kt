@@ -14,15 +14,6 @@ import java.time.LocalDate
  * [normalize] performs the lenient fixes: invalid videos become null, disallowed image URLs are dropped.
  */
 object ImportValidator {
-    const val MAX_NAME = 100
-    const val MAX_TEXT = 2000
-    const val MAX_LIST = 200
-    const val MAX_EXERCISES = 500
-    const val MAX_IMAGES = 4
-    const val MAX_ROWS = 50_000
-    const val MAX_PROFILE_NAME = 40
-    private const val MAX_ID = 64
-    private const val MAX_WEEK_INDEX = 520
     private const val MAX_REPS_TEXT = 30
     private const val MAX_URL = 2000
     private const val MAX_WEIGHT_TEXT = 50
@@ -31,13 +22,6 @@ object ImportValidator {
     private val setsRange = 1..20
     private val repsRange = 1..200
     private val heightRange = 50..300
-
-    /** Every dated value must fall in this window; far-future dates would blow up the history grid (one column per week). */
-    private val MIN_DATE = LocalDate.of(2000, 1, 1)
-    private val MAX_DATE = LocalDate.of(2100, 12, 31)
-
-    /** Ids end up in navigation routes, so only URL-safe characters are accepted. Every seeded library id satisfies it. */
-    private val SAFE_ID = Regex("[A-Za-z0-9_-]{1,$MAX_ID}")
 
     /** Entry-name shape of an archived photo; the same shape is accepted as an image ref inside the JSON. */
     val MEDIA_REF = Regex("media/[0-9a-f-]{36}\\.(?:jpg|png|webp)")

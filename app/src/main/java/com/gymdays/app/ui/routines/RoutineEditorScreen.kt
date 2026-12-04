@@ -19,6 +19,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gymdays.app.R
+import com.gymdays.app.data.io.MAX_NAME
+import com.gymdays.app.data.io.MAX_TEXT
+import com.gymdays.app.data.io.MIN_DATE
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
@@ -47,6 +50,7 @@ fun RoutineEditorScreen(
                     today.monthValue - 1,
                     today.dayOfMonth,
                 ).apply {
+                    datePicker.minDate = MIN_DATE.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                     datePicker.maxDate = today
                         .plusDays(1)
                         .atStartOfDay(ZoneId.systemDefault())
@@ -60,8 +64,8 @@ fun RoutineEditorScreen(
             item(key = day.id) {
                 var name by rememberSaveable(day.name) { mutableStateOf(day.name) }
                 var focus by rememberSaveable(day.focus) { mutableStateOf(day.focus.orEmpty()) }
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.day_name)) })
-                OutlinedTextField(focus, { focus = it }, label = { Text(stringResource(R.string.day_focus)) })
+                OutlinedTextField(name, { name = it.take(MAX_NAME) }, label = { Text(stringResource(R.string.day_name)) })
+                OutlinedTextField(focus, { focus = it.take(MAX_NAME) }, label = { Text(stringResource(R.string.day_focus)) })
                 Action("Save day: ${day.name}", name.isNotBlank()) { scope.launch { vm.editDay(day.id, name, focus) } }
                 Action(stringResource(R.string.remove_day)) { scope.launch { vm.requestDayDelete(day.id) } }
             }
@@ -77,7 +81,7 @@ fun RoutineEditorScreen(
                     Text(entry.exercise.name)
                     Stepper(stringResource(R.string.slot_sets), sets, 1..20) { sets = it }
                     OutlinedTextField(reps, { reps = it }, label = { Text(stringResource(R.string.slot_reps)) })
-                    OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.slot_note)) })
+                    OutlinedTextField(note, { note = it.take(MAX_TEXT) }, label = { Text(stringResource(R.string.slot_note)) })
                     Action(
                         "Save exercise: ${entry.exercise.name}",
                         validReps(reps),

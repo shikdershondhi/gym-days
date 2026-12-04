@@ -8,9 +8,9 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.media.ExifInterface
+import kotlinx.coroutines.CancellationException
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
 import kotlin.math.roundToInt
 
@@ -20,6 +20,7 @@ object ImageSanitizer {
         outFile: File,
         maxPx: Int = 2048,
         maxInputBytes: Long = 10_000_000,
+        quality: Int = 85,
     ): Result<File> =
         runCatching {
             require(maxPx > 0 && maxInputBytes > 0)
@@ -46,7 +47,7 @@ object ImageSanitizer {
                     val canvas = Canvas(output)
                     canvas.drawColor(Color.WHITE)
                     canvas.drawBitmap(bitmap, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
-                    writeJpeg(output, outFile)
+                    writeJpeg(output, outFile, quality)
                 } finally {
                     output.recycle()
                 }
@@ -54,7 +55,7 @@ object ImageSanitizer {
                 bitmap.recycle()
             }
             outFile
-        }
+        }.onFailure { if (it is CancellationException) throw it }
 
     private fun readLimited(
         input: InputStream,
@@ -76,7 +77,9 @@ object ImageSanitizer {
         val orientation =
             try {
                 ExifInterface(bytes.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-            } catch (_: IOException) {
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
                 ExifInterface.ORIENTATION_NORMAL
             }
         return Matrix().apply {
@@ -101,11 +104,12 @@ object ImageSanitizer {
     private fun writeJpeg(
         bitmap: Bitmap,
         outFile: File,
+        quality: Int,
     ) {
         outFile.parentFile?.mkdirs()
         check(outFile.createNewFile())
         try {
-            outFile.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it)) }
+            outFile.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it)) }
         } catch (failure: Throwable) {
             outFile.delete()
             throw failure

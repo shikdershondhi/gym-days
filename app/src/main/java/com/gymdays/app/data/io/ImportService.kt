@@ -17,10 +17,12 @@ import com.gymdays.app.data.db.entities.WeekNoteEntity
 import com.gymdays.app.data.db.entities.WeightKind
 import com.gymdays.app.data.profile.ProfileRepository
 import com.gymdays.app.data.repo.RoutineRepository
+import com.gymdays.app.domain.ImageUrlPolicy
 import com.gymdays.app.domain.WeightUnit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Clock
@@ -105,7 +107,7 @@ class ImportService
                     val needed = file.exercises.filter { it.id in used }
                     val catalog = db.exerciseDao()
                     val missing = needed.filter { it.libraryId == null || catalog.fromLibrary(it.libraryId) == null }
-                    val refs = importMedia(missing.flatMap { it.imageRefs }, r.mediaDir, written)
+                    val refs = missing.associate { it.id to importMedia(it.imageRefs, r.mediaDir, written) }
                     val id =
                         try {
                             db.withTransaction { insertRoutine(file, needed, refs) }
@@ -113,7 +115,7 @@ class ImportService
                             written.forEach { it.delete() }
                             throw failure
                         }
-                    val kept = refs.values.toSet()
+                    val kept = refs.values.flatMap { it.values }.toSet()
                     written.filter { "media/${it.name}" !in kept }.forEach { it.delete() }
                     id
                 } finally {
@@ -124,7 +126,7 @@ class ImportService
         private suspend fun insertRoutine(
             file: RoutineFile,
             exercises: List<ExerciseDto>,
-            refs: Map<String, String>,
+            refs: Map<String, Map<String, String>>,
         ): String {
             val now = clock.millis()
             val catalog = db.exerciseDao()
@@ -150,7 +152,7 @@ class ImportService
                             x.equipment,
                             x.instructions,
                             x.cues,
-                            x.imageRefs.mapNotNull { if (ImportValidator.isMediaRef(it)) refs[it] else it },
+                            x.imageRefs.mapNotNull { if (ImportValidator.isMediaRef(it)) refs[x.id]?.get(it) else it },
                             x.videoUrl,
                             x.videoStartSeconds,
                             now,
@@ -207,9 +209,11 @@ class ImportService
                 try {
                     val file = ImportValidator.normalize(r.file)
                     if (ImportValidator.validate(file).isNotEmpty()) throw ImportFailedException(ImportError.INVALID_CONTENT.message)
-                    val photoRefs = file.exercises.flatMap { it.imageRefs } + listOfNotNull(file.profile.photoPath)
-                    val refs = importMedia(photoRefs, r.mediaDir, written)
+                    val candidates = mediaRoot.listFiles().orEmpty()
+                    val avatar: String?
                     try {
+                        val refs = file.exercises.associate { it.id to importMedia(it.imageRefs, r.mediaDir, written) }
+                        avatar = importMedia(listOfNotNull(file.profile.photoPath), r.mediaDir, written).values.singleOrNull()
                         db.withTransaction { replaceAll(file, refs) }
                     } catch (failure: Throwable) {
                         written.forEach { it.delete() }
@@ -220,7 +224,7 @@ class ImportService
                         withContext(NonCancellable) {
                             profile.restoreFields(
                                 p.displayName,
-                                p.photoPath?.let(refs::get),
+                                avatar,
                                 p.heightCm,
                                 WeightUnit.valueOf(p.unit),
                                 p.gymName,
@@ -231,6 +235,23 @@ class ImportService
                     } catch (failure: Exception) {
                         throw RestoreProfileException(failure)
                     }
+                    val kept =
+                        db
+                            .exerciseDao()
+                            .allExerciseRows()
+                            .flatMap { it.imageRefs }
+                            .toSet() + profile.profile.first().photoPath
+                    val root = mediaRoot.canonicalFile
+                    for (candidate in candidates) {
+                        val ref = "media/${candidate.name}"
+                        if (ImageUrlPolicy.isLocalPhoto(ref) &&
+                            ref !in kept &&
+                            candidate.isFile &&
+                            candidate.canonicalFile.parentFile == root
+                        ) {
+                            candidate.delete()
+                        }
+                    }
                 } finally {
                     discard(r)
                 }
@@ -239,7 +260,7 @@ class ImportService
 
         private suspend fun replaceAll(
             file: BackupFile,
-            refs: Map<String, String>,
+            refs: Map<String, Map<String, String>>,
         ) {
             val routineDao = db.routineDao()
             val sessionDao = db.sessionDao()
@@ -266,7 +287,7 @@ class ImportService
                         x.equipment,
                         x.instructions,
                         x.cues,
-                        x.imageRefs.mapNotNull { if (ImportValidator.isMediaRef(it)) refs[it] else it },
+                        x.imageRefs.mapNotNull { if (ImportValidator.isMediaRef(it)) refs[x.id]?.get(it) else it },
                         x.videoUrl,
                         x.videoStartSeconds,
                         x.createdAt,

@@ -102,4 +102,18 @@ class LibraryRepositoryTest {
         }
 
     @Test fun refreshRejectsTraversalImagePath() = rejects { sample("../x/0.jpg") }
+
+    @Test fun invalidCatalogIdRejectsEntireRefresh() = rejects { sample().replace("id1", "bad/id1") }
+
+    @Test fun hangingRefreshReleasesMutex() =
+        kotlinx.coroutines.test.runTest {
+            val hanging =
+                LibraryRepository(
+                    db.libraryDao(),
+                    AssetReader { context.assets.open(it) },
+                    LibraryFetcher { kotlinx.coroutines.awaitCancellation() },
+                )
+            assertEquals(RefreshResult.Failed("Exercise library refresh timed out. Try again."), hanging.refresh())
+            assertEquals(RefreshResult.Updated(876), hanging.ensureLoaded())
+        }
 }

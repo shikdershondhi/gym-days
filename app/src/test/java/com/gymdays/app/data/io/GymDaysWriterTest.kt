@@ -118,4 +118,25 @@ class GymDaysWriterTest : RepoFixture() {
             val json = contents(writer.exportRoutine(routine, temp.root)).getValue("routine.json")
             assertTrue(json.contains("https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Curl/0.jpg"))
         }
+
+    @Test fun oversizedJsonEntryLeavesNoBackup() =
+        runBlocking {
+            val row = db.exerciseDao().byId(exercise)!!
+            val instructions = List(MAX_LIST) { "x".repeat(MAX_TEXT) }
+            repeat(27) { db.exerciseDao().upsert(row.copy(id = "synthetic_$it", instructions = instructions)) }
+            val out = temp.newFolder()
+            val failure = runCatching { writer.exportBackup(out) }.exceptionOrNull()
+            assertTrue(failure.toString(), failure is ExportException && failure.message.orEmpty().contains("10 MB"))
+            assertTrue(out.listFiles()!!.isEmpty())
+        }
+
+    @Test fun oversizedCatalogLeavesNoBackup() =
+        runBlocking {
+            val row = db.exerciseDao().byId(exercise)!!
+            for (i in 1..MAX_EXERCISES) db.exerciseDao().upsert(row.copy(id = "synthetic_$i"))
+            val out = temp.newFolder()
+            val failure = runCatching { writer.exportBackup(out) }.exceptionOrNull()
+            assertTrue(failure is ExportException && failure.message.orEmpty().contains("exercises"))
+            assertTrue(out.listFiles()!!.isEmpty())
+        }
 }

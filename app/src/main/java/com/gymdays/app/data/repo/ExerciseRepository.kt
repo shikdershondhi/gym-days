@@ -4,6 +4,10 @@ import androidx.room.withTransaction
 import com.gymdays.app.data.db.GymDaysDatabase
 import com.gymdays.app.data.db.entities.ExerciseEntity
 import com.gymdays.app.data.db.entities.ExerciseSource
+import com.gymdays.app.data.io.MAX_IMAGES
+import com.gymdays.app.data.io.MAX_LIST
+import com.gymdays.app.data.io.MAX_NAME
+import com.gymdays.app.data.io.MAX_TEXT
 import com.gymdays.app.domain.ImageUrlPolicy
 import com.gymdays.app.domain.YouTubeLink
 import com.gymdays.app.domain.YouTubeLinks
@@ -53,9 +57,11 @@ class ExerciseRepository
             imageRefs: List<String>,
             videoUrl: String?,
         ): String {
-            require(name.isNotBlank() && name.length <= 100) { "Enter a name of up to 100 characters." }
-            require(cues.joinToString("\n").length <= 2000) { "Limit cues to 2000 characters." }
-            require(imageRefs.size <= 4 && imageRefs.all { ImageUrlPolicy.isLocalPhoto(it) || ImageUrlPolicy.isAllowedRemote(it) }) {
+            require(name.isNotBlank()) { "Enter a name of up to 100 characters." }
+            require(cues.joinToString("\n").length <= MAX_TEXT) { "Limit cues to 2000 characters." }
+            require(
+                imageRefs.size <= MAX_IMAGES && imageRefs.all { ImageUrlPolicy.isLocalPhoto(it) || ImageUrlPolicy.isAllowedRemote(it) },
+            ) {
                 "Choose up to four supported photos."
             }
             val link = videoUrl?.let { requireNotNull(YouTubeLinks.parse(it)) { "Enter a valid YouTube link." } }
@@ -65,13 +71,13 @@ class ExerciseRepository
                     newId(),
                     ExerciseSource.CUSTOM,
                     null,
-                    name,
+                    name.take(MAX_NAME),
                     null,
                     emptyList(),
                     emptyList(),
                     null,
                     emptyList(),
-                    cues,
+                    cues.take(MAX_LIST),
                     imageRefs,
                     link?.canonicalUrl,
                     link?.startSeconds,
@@ -89,5 +95,5 @@ class ExerciseRepository
             update(requireNotNull(dao.byId(id)).copy(videoUrl = link?.canonicalUrl, videoStartSeconds = link?.startSeconds))
         }
 
-        suspend fun update(entity: ExerciseEntity) = dao.upsert(entity.copy(updatedAt = clock.millis()))
+        suspend fun update(entity: ExerciseEntity) = dao.upsert(entity.copy(name = entity.name.take(MAX_NAME), updatedAt = clock.millis()))
     }

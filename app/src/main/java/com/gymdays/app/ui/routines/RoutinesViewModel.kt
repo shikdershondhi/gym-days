@@ -2,6 +2,7 @@ package com.gymdays.app.ui.routines
 
 import androidx.lifecycle.ViewModel
 import com.gymdays.app.data.db.entities.RoutineEntity
+import com.gymdays.app.data.io.MAX_NAME
 import com.gymdays.app.data.repo.RoutineRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,7 @@ class RoutinesViewModel
         val pendingDelete = deletion.asStateFlow()
 
         suspend fun create(name: String): String {
-            require(name.isNotBlank() && name.length <= 100)
+            require(name.isNotBlank() && name.length <= MAX_NAME)
             return repo.create(name.trim())
         }
 
@@ -34,7 +35,7 @@ class RoutinesViewModel
             id: String,
             name: String,
         ) {
-            require(name.isNotBlank() && name.length <= 100)
+            require(name.isNotBlank() && name.length <= MAX_NAME)
             repo.rename(id, name.trim())
         }
 

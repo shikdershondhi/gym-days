@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.gymdays.app.data.db.entities.WeightKind
+import com.gymdays.app.data.io.MAX_NAME
+import com.gymdays.app.data.io.MAX_PROFILE_NAME
 import com.gymdays.app.domain.ImageUrlPolicy
 import com.gymdays.app.domain.Weight
 import com.gymdays.app.domain.WeightUnit
@@ -82,9 +84,9 @@ fun ProfileScreen(
             Button({ photo(null) }) { Text("Clear photo") }
         }
         Button({ picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }) { Text("Choose profile photo") }
-        OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
+        OutlinedTextField(name, { name = it.take(MAX_PROFILE_NAME) }, label = { Text("Name") }, singleLine = true)
         OutlinedTextField(height, { height = it }, label = { Text("Height (cm)") }, singleLine = true)
-        OutlinedTextField(gym, { gym = it }, label = { Text("Gym name") }, singleLine = true)
+        OutlinedTextField(gym, { gym = it.take(MAX_NAME) }, label = { Text("Gym name") }, singleLine = true)
         Button({ scope.launch { message = vm.save(name, height, gym) } }) { Text("Save profile") }
         UnitChoice(profile.unit) { scope.launch { vm.setUnit(it) } }
         OutlinedTextField(weight, { weight = it }, label = { Text("Today's body weight (${profile.unit.name})") }, singleLine = true)

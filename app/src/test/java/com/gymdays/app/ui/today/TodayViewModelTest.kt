@@ -1,5 +1,6 @@
 package com.gymdays.app.ui.today
 
+import com.gymdays.app.data.io.MIN_DATE
 import com.gymdays.app.data.repo.RepoFixture
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -22,6 +23,8 @@ class TodayViewModelTest : RepoFixture() {
         runBlocking {
             val today = LocalDate.now(clock)
             val vm = model()
+            vm.setDate(MIN_DATE.minusDays(1))
+            assertEquals(today, vm.ui.first().date)
             vm.setDate(today.plusDays(1))
             assertEquals(today, vm.ui.first().date)
         }

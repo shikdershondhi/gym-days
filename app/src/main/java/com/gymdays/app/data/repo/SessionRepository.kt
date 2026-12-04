@@ -6,6 +6,7 @@ import com.gymdays.app.data.db.entities.CycleEntity
 import com.gymdays.app.data.db.entities.SessionEntity
 import com.gymdays.app.data.db.entities.SessionEntryEntity
 import com.gymdays.app.data.db.entities.WeightKind
+import com.gymdays.app.data.io.MAX_TEXT
 import com.gymdays.app.domain.CycleMath
 import com.gymdays.app.domain.ParseResult
 import com.gymdays.app.domain.Weight
@@ -110,12 +111,12 @@ class SessionRepository
         suspend fun setEntryNote(
             entryId: String,
             note: String?,
-        ) = dao.setEntryNote(entryId, note)
+        ) = dao.setEntryNote(entryId, note?.take(MAX_TEXT))
 
         suspend fun setSessionNote(
             sessionId: String,
             note: String?,
-        ) = dao.setSessionNote(sessionId, note)
+        ) = dao.setSessionNote(sessionId, note?.take(MAX_TEXT))
 
         suspend fun finish(sessionId: String) = dao.finish(sessionId, clock.millis())
 

@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.gymdays.app.data.io.MAX_PROFILE_NAME
 import com.gymdays.app.domain.WeightUnit
 
 @Composable
@@ -41,7 +42,7 @@ fun OnboardingScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Welcome to Gym Days", style = MaterialTheme.typography.headlineMedium)
-        OutlinedTextField(name, { name = it.take(40) }, singleLine = true, label = { Text("Name (optional)") })
+        OutlinedTextField(name, { name = it.take(MAX_PROFILE_NAME) }, singleLine = true, label = { Text("Name (optional)") })
         Text("Weight unit")
         SingleChoiceSegmentedButtonRow {
             WeightUnit.entries.forEachIndexed { index, item ->

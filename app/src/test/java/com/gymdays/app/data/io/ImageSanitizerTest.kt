@@ -137,4 +137,12 @@ class ImageSanitizerTest {
         input.inputStream().use { ImageSanitizer.sanitize(it, output).getOrThrow() }
         assertNull(ExifInterface(output.path).getAttribute(ExifInterface.TAG_GPS_LATITUDE))
     }
+
+    @Test fun malformedExifKeepsDecodablePixels() {
+        val bytes = jpeg().readBytes()
+        val badExif = byteArrayOf(-1, -31, 0, 12, 69, 120, 105, 102, 0, 0, 73, 73, -1, -1)
+        val damaged = bytes.take(2).toByteArray() + badExif + bytes.drop(2).toByteArray()
+        ImageSanitizer.sanitize(damaged.inputStream(), output).getOrThrow()
+        assertEquals(128, BitmapFactory.decodeFile(output.path).width)
+    }
 }

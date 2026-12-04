@@ -8,7 +8,10 @@ import com.gymdays.app.data.repo.SessionRepository
 import com.gymdays.app.data.repo.SessionUi
 import com.gymdays.app.domain.ParseResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -29,13 +32,18 @@ class SessionViewModel
         clock: Clock,
     ) : ViewModel() {
         val unit = profile.profile.map { it.unit }
+        private val openFailure = MutableStateFlow<String?>(null)
+        val error = openFailure.asStateFlow()
         val ui =
             flow<SessionUi> {
                 val dayId = requireNotNull(args.get<String>("dayId"))
                 val date = minOf(LocalDate.now(clock), LocalDate.parse(args.get<String>("date")))
-                val active = routines.observeActive().first() ?: return@flow
-                if (active.days.none { it.day.id == dayId }) return@flow
+                val active = requireNotNull(routines.observeActive().first())
+                require(active.days.any { it.day.id == dayId })
                 emitAll(sessions.observeSession(sessions.startOrResume(active.routine.id, dayId, date)))
+            }.catch { failure ->
+                if (failure !is Exception || failure is kotlinx.coroutines.CancellationException) throw failure
+                openFailure.value = "This workout could not be opened. Return to Today and select a workout again."
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
         suspend fun toggle(entryId: String) {
