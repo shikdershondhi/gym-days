@@ -1,5 +1,6 @@
 package com.gymdays.app.ui.today
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -28,6 +29,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import com.gymdays.app.data.io.MIN_DATE
 import com.gymdays.app.ui.components.EmptyState
 import com.gymdays.app.ui.components.GroupCard
@@ -61,7 +64,10 @@ fun TodayScreen(
     val gutter = screenGutter()
     ReadableWidth {
         Column(Modifier.fillMaxSize().padding(horizontal = gutter)) {
-            ScreenHeader("Gym Days", action = { SecondaryButton(ui.date.toString(), { picking = true }) })
+            ScreenHeader(
+                ui.displayName.takeIf { it.isNotBlank() }?.let { "Hi, $it" } ?: "Gym Days",
+                action = { SecondaryButton(ui.date.toString(), { picking = true }) },
+            )
             if (rememberWindowClass() == WindowClass.Expanded) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
                     Column(
@@ -71,6 +77,7 @@ fun TodayScreen(
                         Summary(ui, split.next, vm, routines, startDay)
                     }
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.md), contentPadding = listPadding) {
+                        if (split.rest.isNotEmpty()) item { SectionHeader("Training days") }
                         items(split.rest, key = { it.dayId }) { DayCard(it) { startDay(it) } }
                     }
                 }
@@ -148,14 +155,31 @@ private fun Summary(
                 PrimaryButton("Start workout", { startDay(day) }, Modifier.fillMaxWidth())
             }
         }
-        Column {
-            SectionHeader("This week")
-            if (ui.thisWeek.isEmpty()) {
-                Text("No workouts yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    ui.thisWeek.forEach { (date, name) -> StatChip("$date ✓ $name", accent = true) }
-                }
+        if (ui.daysTotal > 0) WeekProgress(ui)
+    }
+}
+
+@Composable
+private fun WeekProgress(ui: TodayUi) {
+    GroupCard {
+        Text("This week", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "${ui.days.count { it.doneThisWeekOn != null }} of ${ui.daysTotal} days done",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            ui.days.forEachIndexed { index, day ->
+                val done = day.doneThisWeekOn != null
+                val status = if (done) "done" else "pending"
+                StatChip(
+                    if (done) "${index + 1} ✓" else "${index + 1}",
+                    Modifier.clearAndSetSemantics { contentDescription = "${day.name}, $status" },
+                    accent = done,
+                )
             }
         }
     }

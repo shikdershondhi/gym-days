@@ -5,4 +5,12 @@
     <string name="history">History</string>
     <string name="profile">Profile</string>
     <string name="placeholder">%1$s placeholder</string>
+    <string name="delete_session">Delete session</string>
+    <string name="delete_session_description">Delete session %1$s %2$s</string>
+    <string name="delete_session_warning">Delete %1$s on %2$s? The logged weights and other entries for this session will be removed.</string>
+    <string name="delete_session_failed">Could not delete the session. Try again.</string>
+    <plurals name="exercises_done">
+        <item quantity="one">%d exercise done</item>
+        <item quantity="other">%d exercises done</item>
+    </plurals>
 </resources>

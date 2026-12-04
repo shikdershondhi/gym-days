@@ -211,7 +211,7 @@ class ImportServiceTest : RepoFixture() {
         runBlocking {
             routines.rename(routine, "Leg Day")
             val bytes = entriesOf(writer.exportRoutine(routine, temp.root))
-            routines.delete(routine)
+            db.routineDao().deleteRoutine(routine)
             val first = service.importRoutine(preview(bytes) as ReadResult.Routine)
             val second = service.importRoutine(preview(bytes) as ReadResult.Routine)
             assertEquals(
@@ -424,7 +424,7 @@ class ImportServiceTest : RepoFixture() {
             val session = start()
             profile.logBodyWeight(date, 81.5)
             val bytes = entriesOf(writer.exportBackup(temp.root))
-            routines.delete(routine)
+            db.routineDao().deleteRoutine(routine)
             routines.create("Something else")
             service.restoreBackup(preview(bytes) as ReadResult.Backup)
             assertEquals(
@@ -468,7 +468,7 @@ class ImportServiceTest : RepoFixture() {
                     .dayId,
             ) // what the app really writes
             val bytes = entriesOf(writer.exportBackup(temp.root))
-            routines.delete(routine)
+            db.routineDao().deleteRoutine(routine)
             service.restoreBackup(preview(bytes) as ReadResult.Backup)
             assertEquals(
                 listOf(WeekNoteEntity(cycle.id, "", 1, "felt strong")),

@@ -23,6 +23,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,10 +65,13 @@ fun RoutinesScreen(
     val cards by vm.cards.collectAsState(emptyList())
     val pending by vm.pendingDelete.collectAsState()
     val scope = rememberCoroutineScope()
+    val messages = remember { SnackbarHostState() }
+    val switchFirst = stringResource(R.string.switch_routine_first)
     var naming by rememberSaveable { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(onImport) }
     Scaffold(
         containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(messages) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { naming = "" },
@@ -115,7 +120,6 @@ fun RoutinesScreen(
                                         R.string.share_routine,
                                         R.string.duplicate_routine,
                                         R.string.rename_routine,
-                                        R.string.delete_routine,
                                     ).forEach { action ->
                                         DropdownMenuItem(text = { Text(stringResource(action)) }, onClick = {
                                             menu = false
@@ -124,10 +128,22 @@ fun RoutinesScreen(
                                                 R.string.share_routine -> onShare(item.id)
                                                 R.string.duplicate_routine -> scope.launch { vm.duplicate(item.id) }
                                                 R.string.rename_routine -> naming = item.id
-                                                else -> vm.requestDelete(item)
                                             }
                                         })
                                     }
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(stringResource(R.string.delete_routine_menu))
+                                                if (item.isActive) Text(switchFirst, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        },
+                                        enabled = !item.isActive,
+                                        onClick = {
+                                            menu = false
+                                            vm.requestDelete(item)
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -155,7 +171,9 @@ fun RoutinesScreen(
         }
     }
     pending?.let {
-        ConfirmDialog(stringResource(R.string.routine_delete_warning, it.name), vm::cancelDelete) { scope.launch { vm.confirmDelete() } }
+        ConfirmDialog(stringResource(R.string.routine_delete_warning, it.name), vm::cancelDelete) {
+            scope.launch { if (!vm.confirmDelete()) messages.showSnackbar(switchFirst) }
+        }
     }
 }
 

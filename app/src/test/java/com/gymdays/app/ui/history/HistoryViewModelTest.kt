@@ -148,7 +148,7 @@ class HistoryViewModelTest : RepoFixture() {
 
     @Test fun noActiveRoutineIsEmpty() =
         runBlocking {
-            routines.delete(routine)
+            db.routineDao().deleteRoutine(routine)
             val ui = model().ui.first()
             assertTrue(ui.dayTabs.isEmpty())
             assertTrue(ui.isEmpty)

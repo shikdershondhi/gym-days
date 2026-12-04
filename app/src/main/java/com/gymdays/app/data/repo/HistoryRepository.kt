@@ -18,10 +18,15 @@ class HistoryRepository
     constructor(
         private val db: GymDaysDatabase,
         private val clock: Clock,
+        private val sessionRepo: SessionRepository,
     ) {
         private val dao = db.sessionDao()
 
         fun sessions(routineId: String) = dao.sessions(routineId)
+
+        fun sessionSummaries(routineId: String) = dao.sessionSummaries(routineId)
+
+        suspend fun deleteSession(id: String) = sessionRepo.deleteSession(id)
 
         fun cycles(routineId: String) = db.cycleDao().cyclesFor(routineId)
 
@@ -74,23 +79,13 @@ class HistoryRepository
         fun thisWeek(
             routineId: String,
             today: LocalDate = LocalDate.now(clock),
-        ) = combine(cycles(routineId), sessions(routineId), db.routineDao().daysFor(routineId)) { cycles, sessions, days ->
-            val open = cycles.find { it.endedAt == null } ?: return@combine emptyList()
+        ) = combine(cycles(routineId), sessions(routineId)) { cycles, sessions ->
+            val open = cycles.find { it.endedAt == null } ?: return@combine emptyMap()
             val week = CycleMath.weekIndex(open.startDate, today)
-            val names = days.associate { it.id to it.name }
+            // Sessions arrive newest first. Keep one date per training day.
             sessions
-                .filter {
-                    it.cycleId == open.id &&
-                        CycleMath.weekIndex(
-                            open.startDate,
-                            it.date,
-                        ) == week
-                }.sortedBy { it.date }
-                .mapNotNull { row ->
-                    names[row.dayId]?.let {
-                        row.date to
-                            it
-                    }
-                }
+                .filter { it.cycleId == open.id && CycleMath.weekIndex(open.startDate, it.date) == week }
+                .distinctBy { it.dayId }
+                .associate { it.dayId to it.date }
         }
     }

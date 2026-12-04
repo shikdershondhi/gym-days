@@ -102,11 +102,12 @@ class RoutineRepository
             dao.upsert(dao.routine(id).copy(cycleWeeks = weeks, updatedAt = clock.millis()))
         }
 
-        suspend fun delete(id: String) =
+        /** Returns false if the routine is active at the time of deletion. */
+        suspend fun delete(id: String): Boolean =
             db.withTransaction {
+                if (dao.isActive(id)) return@withTransaction false
                 dao.deleteRoutine(id)
-                if (dao.observeActive().first() == null) observeAll().first().firstOrNull()?.let { dao.setActive(it.id) }
-                Unit
+                true
             }
 
         suspend fun setActive(id: String) = dao.setActive(id)

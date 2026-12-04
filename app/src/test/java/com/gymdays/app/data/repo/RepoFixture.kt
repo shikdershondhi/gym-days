@@ -19,7 +19,7 @@ abstract class RepoFixture {
     val clock = Clock.systemUTC()
     val routines = RoutineRepository(db, clock)
     val sessions = SessionRepository(db, clock)
-    val history = HistoryRepository(db, clock)
+    val history = HistoryRepository(db, clock, sessions)
     val exercises = ExerciseRepository(db, clock)
     val date = LocalDate.parse("2026-01-12")
     lateinit var routine: String

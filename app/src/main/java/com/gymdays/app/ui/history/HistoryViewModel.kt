@@ -7,6 +7,7 @@ import com.gymdays.app.data.profile.ProfileRepository
 import com.gymdays.app.data.repo.DayWithExercises
 import com.gymdays.app.data.repo.HistoryRepository
 import com.gymdays.app.data.repo.RoutineRepository
+import com.gymdays.app.domain.CycleMath
 import com.gymdays.app.domain.Grid
 import com.gymdays.app.domain.GridCell
 import com.gymdays.app.domain.Weight
@@ -62,6 +63,10 @@ data class SessionRowUi(
     val dayId: String,
     val dayName: String,
     val date: LocalDate,
+    val doneCount: Int,
+    val cycleId: String,
+    val cycleIndex: Int,
+    val cycleWeek: Int,
 )
 
 data class HistoryUi(
@@ -102,11 +107,13 @@ class HistoryViewModel
                 val weeks = active.routine.cycleWeeks
                 combine(
                     history.cycles(routineId),
-                    history.sessions(routineId),
+                    history.sessionSummaries(routineId),
                     selectedDay,
                     selectedCycle,
                     unit,
                 ) { cycles, sessions, day, cycle, weightUnit ->
+                    val cyclesById = cycles.associateBy { it.id }
+                    val names = active.days.associate { it.day.id to it.day.name }
                     Selection(
                         active.days,
                         cycles,
@@ -116,16 +123,17 @@ class HistoryViewModel
                             ?.id,
                         resolveCycle(cycles, cycle),
                         weightUnit,
-                        sessions.map { row ->
+                        sessions.mapNotNull { (row, doneCount) ->
+                            val sessionCycle = cyclesById[row.cycleId] ?: return@mapNotNull null
                             SessionRowUi(
                                 row.id,
                                 row.dayId,
-                                active.days
-                                    .firstOrNull { it.day.id == row.dayId }
-                                    ?.day
-                                    ?.name
-                                    .orEmpty(),
+                                names[row.dayId].orEmpty(),
                                 row.date,
+                                doneCount,
+                                sessionCycle.id,
+                                sessionCycle.index,
+                                CycleMath.weekIndex(sessionCycle.startDate, row.date),
                             )
                         },
                     )
@@ -230,6 +238,8 @@ class HistoryViewModel
         fun selectCycle(id: String) {
             selectedCycle.value = id
         }
+
+        suspend fun deleteSession(id: String) = history.deleteSession(id)
 
         suspend fun setWeekNote(
             week: Int,

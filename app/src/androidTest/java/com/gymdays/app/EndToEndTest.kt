@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -156,7 +157,38 @@ class EndToEndTest {
             finish(1)
             click("History")
             click("Sessions")
-            node("${LocalDate.now()} · Library day").assertExists()
+            node("Library day").assertExists()
+            node(LocalDate.now().toString()).assertExists()
+        }
+
+    @Test fun deletesFromSessionAndTrainingLogOnlyAfterConfirmation() =
+        workout {
+            val today = LocalDate.now()
+            click("Day 1")
+            node("0 / 9 done")
+            click("Finish workout")
+            click("Day 2")
+            node("0 / 10 done")
+            compose.onNodeWithContentDescription("Workout options").performClick()
+            click("Delete session")
+            node("Delete Day 2 on $today? The logged weights and other entries for this session will be removed.")
+            click("Cancel")
+            node("0 / 10 done").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Workout options").performClick()
+            click("Delete session")
+            node("Delete Day 2 on $today? The logged weights and other entries for this session will be removed.")
+            compose.onNode(hasText("Delete session") and hasClickAction()).performClick()
+
+            click("History")
+            click("Sessions")
+            node("Day 1").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Delete session Day 2 $today").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Delete session Day 1 $today").performClick()
+            node("Delete Day 1 on $today? The logged weights and other entries for this session will be removed.")
+            compose.onNode(hasText("Delete session") and hasClickAction()).performClick()
+            node("No sessions yet").assertExists()
+            click("Grid")
+            node("Nothing logged yet").assertExists()
         }
 
     @Test fun fontScale2xKeepsFinishButtonUsable() =
