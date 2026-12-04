@@ -8,9 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -112,7 +115,7 @@ private fun TableRow(
     labelDescription: String? = null,
     cells: @Composable () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
         val frozen =
             Modifier
                 .width(NAME_WIDTH)
@@ -131,7 +134,7 @@ private fun TableRow(
             Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             sublabel?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
         }
-        Row(Modifier.horizontalScroll(scroll)) { cells() }
+        Row(Modifier.fillMaxHeight().horizontalScroll(scroll)) { cells() }
     }
 }
 
@@ -153,6 +156,7 @@ private fun Cell(
     val base =
         Modifier
             .width(width)
+            .fillMaxHeight()
             .defaultMinSize(minHeight = ROW_HEIGHT)
             .background(fill)
             .border(BorderStroke(0.5.dp, colors.outlineVariant))
@@ -191,6 +195,7 @@ private fun NoteCell(
         Box(
             Modifier
                 .width(CELL_WIDTH)
+                .fillMaxHeight()
                 .defaultMinSize(minHeight = ROW_HEIGHT)
                 .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant))
                 .padding(4.dp),
