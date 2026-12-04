@@ -661,6 +661,7 @@ class ImportServiceTest : RepoFixture() {
                 fail("expected a profile error")
             } catch (failure: RestoreProfileException) {
                 assertTrue(failure.message!!.contains("profile could not be saved"))
+                assertTrue(failure.message!!.contains("Settings"))
             }
             assertEquals(
                 listOf("r1"),

@@ -57,6 +57,20 @@ class ProfileRepositoryTest {
             assertEquals(WeightUnit.KG, profile.unit)
         }
 
+    @Test fun updatingProfileLeavesAbsentOnboardingKeyAbsent() =
+        runBlocking {
+            val store =
+                PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + job)) {
+                    File(folder.root, "profile.preferences_pb")
+                }
+            val key =
+                androidx.datastore.preferences.core
+                    .booleanPreferencesKey("onboarded")
+            assertFalse(store.data.first().contains(key))
+            ProfileRepository(store, db).update { it.copy(gymName = "Sample gym") }
+            assertFalse(store.data.first().contains(key))
+        }
+
     @Test fun updatePersists() =
         runBlocking {
             val repo = open()

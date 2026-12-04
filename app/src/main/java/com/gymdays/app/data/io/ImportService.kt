@@ -39,7 +39,7 @@ class ImportFailedException(
 class RestoreProfileException(
     cause: Throwable,
 ) : Exception(
-        "Your routines and history were restored, but your profile could not be saved. Open Settings to check your unit, then return to Profile to enter your details again.",
+        "Your backup was restored, but your profile could not be saved. Check your unit in Settings and your details in Profile.",
         cause,
     )
 

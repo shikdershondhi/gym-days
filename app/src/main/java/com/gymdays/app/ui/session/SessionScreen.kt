@@ -67,11 +67,19 @@ fun SessionScreen(
                                 },
                         ) { Text("›") }
                     }
-                    TextButton(modifier = Modifier.semantics { contentDescription = "Edit weight for ${row.name}" }, onClick = {
-                        error = null
-                        edit = row.entryId
-                    }) {
-                        Text(if (row.weightKind == WeightKind.NONE) "Add weight" else Weight.format(row.weightKg, row.weightKind, unit))
+                    val weight = if (row.weightKind == WeightKind.NONE) null else Weight.format(row.weightKg, row.weightKind, unit)
+                    TextButton(
+                        modifier =
+                            Modifier.semantics {
+                                contentDescription =
+                                    "Edit weight for ${row.name}, ${weight ?: "no weight yet"}"
+                            },
+                        onClick = {
+                            error = null
+                            edit = row.entryId
+                        },
+                    ) {
+                        Text(weight ?: "Add weight")
                     }
                     NoteField(row.note, "Exercise note") { scope.launch { vm.setNote(row.entryId, it) } }
                 }

@@ -29,14 +29,15 @@ fun SettingsScreen(
     onRestore: (Uri) -> Unit,
 ) {
     val profile = vm.profile.collectAsState(null).value ?: return
+    val busy by vm.busy.collectAsState()
     val scope = rememberCoroutineScope()
     var message by rememberSaveable { mutableStateOf("") }
 
-    fun runAction(action: suspend () -> String) {
+    fun runAction(action: suspend () -> String?) {
         scope.launch {
             message =
                 try {
-                    action()
+                    action() ?: return@launch
                 } catch (failure: CancellationException) {
                     throw failure
                 } catch (_: Exception) {
@@ -46,9 +47,9 @@ fun SettingsScreen(
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         UnitChoice(profile.unit) { scope.launch { vm.setUnit(it) } }
-        Button({ runAction(vm::refresh) }) { Text("Refresh exercise library") }
-        Button({ runAction(vm::clearCache) }) { Text("Clear image cache") }
-        Button({ runAction(vm::addCopy) }) { Text("Add a fresh copy of X-Treme 2-Month") }
+        Button({ runAction(vm::refresh) }, enabled = !busy) { Text("Refresh exercise library") }
+        Button({ runAction(vm::clearCache) }, enabled = !busy) { Text("Clear image cache") }
+        Button({ runAction(vm::addCopy) }, enabled = !busy) { Text("Add a fresh copy of X-Treme 2-Month") }
         if (message.isNotEmpty()) Text(message)
         BackupSection(onExport, onRestore)
         Button(licenses) { Text("Licenses & credits") }
