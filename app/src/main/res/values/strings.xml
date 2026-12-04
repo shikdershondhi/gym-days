@@ -4,6 +4,8 @@
     <string name="routines">Routines</string>
     <string name="history">History</string>
     <string name="profile">Profile</string>
+    <string name="created_by">Created by</string>
+    <string name="creator_name">SHIKDER SHONDHI</string>
     <string name="placeholder">%1$s placeholder</string>
     <string name="delete_session">Delete session</string>
     <string name="delete_session_description">Delete session %1$s %2$s</string>

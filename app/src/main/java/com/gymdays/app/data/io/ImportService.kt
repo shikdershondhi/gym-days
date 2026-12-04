@@ -201,7 +201,7 @@ class ImportService
         /**
          * Replaces every user table with the backup. Order: (1) validate and sanitize all media before any write,
          * (2) one Room transaction that clears and inserts, (3) one DataStore edit of name/photo/height/unit/gym only.
-         * `onboarded` and the built-in seed flag are never touched.
+         * Onboarding, seeding, theme and membership preferences are left alone.
          */
         suspend fun restoreBackup(r: ReadResult.Backup) {
             withContext(Dispatchers.IO) {
@@ -235,21 +235,24 @@ class ImportService
                     } catch (failure: Exception) {
                         throw RestoreProfileException(failure)
                     }
-                    val kept =
-                        db
-                            .exerciseDao()
-                            .allExerciseRows()
-                            .flatMap { it.imageRefs }
-                            .toSet() + profile.profile.first().photoPath
-                    val root = mediaRoot.canonicalFile
-                    for (candidate in candidates) {
-                        val ref = "media/${candidate.name}"
-                        if (ImageUrlPolicy.isLocalPhoto(ref) &&
-                            ref !in kept &&
-                            candidate.isFile &&
-                            candidate.canonicalFile.parentFile == root
-                        ) {
-                            candidate.delete()
+                    profile.withPhotoLock {
+                        val current = profile.profile.first()
+                        val kept =
+                            db
+                                .exerciseDao()
+                                .allExerciseRows()
+                                .flatMap { it.imageRefs }
+                                .toSet() + listOfNotNull(current.photoPath, current.membershipPhoto)
+                        val root = mediaRoot.canonicalFile
+                        for (candidate in candidates) {
+                            val ref = "media/${candidate.name}"
+                            if (ImageUrlPolicy.isLocalPhoto(ref) &&
+                                ref !in kept &&
+                                candidate.isFile &&
+                                candidate.canonicalFile.parentFile == root
+                            ) {
+                                candidate.delete()
+                            }
                         }
                     }
                 } finally {

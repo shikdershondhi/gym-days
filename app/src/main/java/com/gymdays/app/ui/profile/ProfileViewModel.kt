@@ -3,19 +3,14 @@ package com.gymdays.app.ui.profile
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
-import com.gymdays.app.data.io.ImageSanitizer
+import com.gymdays.app.data.db.entities.BodyWeightEntity
+import com.gymdays.app.data.profile.MAX_MEMBERSHIP_NUMBER
 import com.gymdays.app.data.profile.ProfileRepository
-import com.gymdays.app.domain.ImageUrlPolicy
 import com.gymdays.app.domain.WeightUnit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
-import java.io.File
 import java.time.Clock
 import java.time.LocalDate
-import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
@@ -59,33 +54,21 @@ class ProfileViewModel
             return "Weight logged"
         }
 
-        suspend fun photo(uri: Uri?) =
-            withContext(Dispatchers.IO + NonCancellable) {
-                val ref =
-                    uri?.let {
-                        val path = "media/${UUID.randomUUID()}.jpg"
-                        requireNotNull(context.contentResolver.openInputStream(it)).use { stream ->
-                            ImageSanitizer.sanitize(stream, File(context.filesDir, path)).getOrThrow()
-                        }
-                        path
-                    }
-                var old: String? = null
-                try {
-                    repo.update {
-                        old = it.photoPath
-                        it.copy(photoPath = ref)
-                    }
-                } catch (failure: Throwable) {
-                    ref?.let(::deleteLocal)
-                    throw failure
-                }
-                old?.let(::deleteLocal)
-            }
+        suspend fun deleteWeight(value: BodyWeightEntity) = repo.deleteBodyWeight(value)
 
-        private fun deleteLocal(ref: String) {
-            if (!ImageUrlPolicy.isLocalPhoto(ref)) return
-            val file = File(context.filesDir, ref)
-            val media = File(context.filesDir.canonicalFile, "media")
-            if (file.canonicalFile.parentFile == media) file.delete()
+        suspend fun saveMembership(number: String): String {
+            val trimmed = number.trim()
+            if (trimmed.length > MAX_MEMBERSHIP_NUMBER) return "Enter a membership number up to $MAX_MEMBERSHIP_NUMBER characters"
+            repo.update { it.copy(membershipNumber = trimmed.ifEmpty { null }) }
+            return "Membership saved"
         }
+
+        suspend fun photo(
+            uri: Uri?,
+            membership: Boolean = false,
+        ) = repo.setPhoto(
+            filesDir = context.filesDir,
+            openImage = uri?.let { { requireNotNull(context.contentResolver.openInputStream(it)) } },
+            membership = membership,
+        )
     }
