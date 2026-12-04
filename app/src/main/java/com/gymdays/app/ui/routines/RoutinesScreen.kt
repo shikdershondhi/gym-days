@@ -4,19 +4,23 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -29,13 +33,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymdays.app.R
 import com.gymdays.app.data.io.MAX_NAME
+import com.gymdays.app.ui.components.EmptyState
+import com.gymdays.app.ui.components.GroupCard
+import com.gymdays.app.ui.components.ReadableWidth
+import com.gymdays.app.ui.components.ScreenHeader
+import com.gymdays.app.ui.components.SecondaryButton
+import com.gymdays.app.ui.components.StatChip
+import com.gymdays.app.ui.components.screenGutter
+import com.gymdays.app.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
 @Composable
@@ -50,59 +65,75 @@ fun RoutinesScreen(
     val scope = rememberCoroutineScope()
     var naming by rememberSaveable { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(onImport) }
-    Scaffold(floatingActionButton = {
-        FloatingActionButton(onClick = { naming = "" }) { Text(stringResource(R.string.new_routine)) }
-    }) { padding ->
-        LazyColumn(Modifier.padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Action(stringResource(R.string.import_routine)) { picker.launch(arrayOf("*/*")) } }
-            if (cards.isEmpty()) item { Text("No routines yet. Choose New routine or import a routine.") }
-            items(cards, key = { it.routine.id }) { card ->
-                val item = card.routine
-                var menu by remember { mutableStateOf(false) }
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Action(item.name) { open(item.id) }
-                        Text(stringResource(R.string.day_count, card.days.size))
-                        if (item.isActive) {
-                            AssistChip(
-                                onClick = { open(item.id) },
-                                label = { Text(stringResource(R.string.active_routine)) },
-                            )
-                        }
-                        TextButton(
-                            onClick = { menu = true },
-                            modifier =
-                                Modifier.semantics {
-                                    contentDescription =
-                                        "Options for ${item.name}"
-                                },
-                        ) {
-                            Text(stringResource(R.string.options))
-                        }
-                        DropdownMenu(menu, { menu = false }) {
-                            listOf(
-                                R.string.set_active,
-                                R.string.share_routine,
-                                R.string.duplicate_routine,
-                                R.string.rename_routine,
-                                R.string.delete_routine,
-                            ).forEach { action ->
-                                DropdownMenuItem(text = { Text(stringResource(action)) }, onClick = {
-                                    menu = false
-                                    when (action) {
-                                        R.string.set_active -> scope.launch { vm.setActive(item.id) }
-                                        R.string.share_routine -> onShare(item.id)
-                                        R.string.duplicate_routine -> scope.launch { vm.duplicate(item.id) }
-                                        R.string.rename_routine -> naming = item.id
-                                        else -> vm.requestDelete(item)
+    Scaffold(
+        containerColor = Color.Transparent,
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { naming = "" },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) { Text(stringResource(R.string.new_routine), style = MaterialTheme.typography.labelLarge) }
+        },
+    ) { padding ->
+        ReadableWidth(Modifier.padding(padding)) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = screenGutter(), end = screenGutter(), bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                item {
+                    ScreenHeader(
+                        "Your routines",
+                        action = { SecondaryButton(stringResource(R.string.import_routine), { picker.launch(arrayOf("*/*")) }) },
+                    )
+                }
+                if (cards.isEmpty()) {
+                    item { EmptyState("No routines yet", "Choose New routine or import a routine.") }
+                }
+                items(cards, key = { it.routine.id }) { card ->
+                    val item = card.routine
+                    var menu by remember { mutableStateOf(false) }
+                    GroupCard(Modifier.fillMaxWidth(), onClick = { open(item.id) }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                Text(item.name, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    stringResource(R.string.day_count, card.days.size),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (item.isActive) StatChip(stringResource(R.string.active_routine), accent = true)
+                            }
+                            Box {
+                                IconButton(
+                                    onClick = { menu = true },
+                                    modifier = Modifier.semantics { contentDescription = "Options for ${item.name}" },
+                                ) { Icon(painterResource(R.drawable.ic_more_vert), contentDescription = null) }
+                                DropdownMenu(menu, { menu = false }) {
+                                    listOf(
+                                        R.string.set_active,
+                                        R.string.share_routine,
+                                        R.string.duplicate_routine,
+                                        R.string.rename_routine,
+                                        R.string.delete_routine,
+                                    ).forEach { action ->
+                                        DropdownMenuItem(text = { Text(stringResource(action)) }, onClick = {
+                                            menu = false
+                                            when (action) {
+                                                R.string.set_active -> scope.launch { vm.setActive(item.id) }
+                                                R.string.share_routine -> onShare(item.id)
+                                                R.string.duplicate_routine -> scope.launch { vm.duplicate(item.id) }
+                                                R.string.rename_routine -> naming = item.id
+                                                else -> vm.requestDelete(item)
+                                            }
+                                        })
                                     }
-                                })
+                                }
                             }
                         }
                     }
                 }
             }
-            item { Spacer(Modifier.size(80.dp)) }
         }
     }
     naming?.let { id ->

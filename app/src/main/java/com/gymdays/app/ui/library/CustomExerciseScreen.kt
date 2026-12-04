@@ -5,11 +5,10 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -30,7 +30,12 @@ import com.gymdays.app.data.io.ImageSanitizer
 import com.gymdays.app.data.io.MAX_NAME
 import com.gymdays.app.data.io.MAX_TEXT
 import com.gymdays.app.ui.components.ExerciseImage
-import com.gymdays.app.ui.routines.Action
+import com.gymdays.app.ui.components.GroupCard
+import com.gymdays.app.ui.components.PrimaryButton
+import com.gymdays.app.ui.components.ScrollingScreen
+import com.gymdays.app.ui.components.SecondaryButton
+import com.gymdays.app.ui.components.SectionHeader
+import com.gymdays.app.ui.theme.Spacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,38 +101,65 @@ fun CustomExerciseScreen(
                 if (ok) importPhoto(FileProvider.getUriForFile(context, "${context.packageName}.files", file), file) else file.delete()
             }
         }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-        OutlinedTextField(name, { name = it.take(MAX_NAME) }, label = { Text(stringResource(R.string.field_name)) })
-        OutlinedTextField(cues, { cues = it.take(MAX_TEXT) }, minLines = 3, label = { Text(stringResource(R.string.custom_cues)) })
-        OutlinedTextField(video, { video = it }, label = { Text(stringResource(R.string.custom_video)) })
-        photos.forEachIndexed { index, ref ->
-            ExerciseImage(ref, stringResource(R.string.photo_number, index + 1), Modifier.size(96.dp))
-            Action(stringResource(R.string.remove_photo, index + 1), !busy) {
-                vm.removePhoto(ref)
+    ScrollingScreen("Custom exercise") {
+        GroupCard(Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                name,
+                { name = it.take(MAX_NAME) },
+                Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.field_name)) },
+            )
+            OutlinedTextField(
+                cues,
+                { cues = it.take(MAX_TEXT) },
+                Modifier.fillMaxWidth(),
+                minLines = 3,
+                label = { Text(stringResource(R.string.custom_cues)) },
+            )
+            OutlinedTextField(video, { video = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.custom_video)) })
+        }
+        SectionHeader("Photos")
+        GroupCard(Modifier.fillMaxWidth()) {
+            photos.forEachIndexed { index, ref ->
+                ExerciseImage(ref, stringResource(R.string.photo_number, index + 1), Modifier.size(96.dp).clip(MaterialTheme.shapes.medium))
+                SecondaryButton(stringResource(R.string.remove_photo, index + 1), { vm.removePhoto(ref) }, enabled = !busy)
             }
+            SecondaryButton(
+                stringResource(R.string.pick_photo),
+                { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                Modifier.fillMaxWidth(),
+                enabled = !busy && photos.size < 4,
+            )
+            SecondaryButton(
+                stringResource(R.string.capture_photo),
+                {
+                    val dir = File(context.cacheDir, "capture")
+                    dir.mkdirs()
+                    val file = File(dir, "${UUID.randomUUID()}.jpg")
+                    capture = file.name
+                    try {
+                        camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.files", file))
+                    } catch (
+                        _: ActivityNotFoundException,
+                    ) {
+                        capture = null
+                        photoError = true
+                    }
+                },
+                Modifier.fillMaxWidth(),
+                enabled = !busy && photos.size < 4,
+            )
+            if (photoError) Text(stringResource(R.string.photo_failed), color = MaterialTheme.colorScheme.error)
         }
-        Action(stringResource(R.string.pick_photo), !busy && photos.size < 4) {
-            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }
-        Action(stringResource(R.string.capture_photo), !busy && photos.size < 4) {
-            val dir = File(context.cacheDir, "capture")
-            dir.mkdirs()
-            val file = File(dir, "${UUID.randomUUID()}.jpg")
-            capture = file.name
-            try {
-                camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.files", file))
-            } catch (
-                _: ActivityNotFoundException,
-            ) {
-                capture = null
-                photoError = true
-            }
-        }
-        if (photoError) Text(stringResource(R.string.photo_failed))
-        error?.let { Text(it) }
-        Action(stringResource(R.string.add_exercise), !busy) {
-            busy = true
-            scope.launch { if (vm.save(name, cues, photos, video)) done() else busy = false }
-        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = Spacing.sm)) }
+        PrimaryButton(
+            stringResource(R.string.add_exercise),
+            {
+                busy = true
+                scope.launch { if (vm.save(name, cues, photos, video)) done() else busy = false }
+            },
+            Modifier.fillMaxWidth().padding(top = Spacing.md),
+            enabled = !busy,
+        )
     }
 }

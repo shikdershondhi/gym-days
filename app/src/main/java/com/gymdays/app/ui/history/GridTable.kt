@@ -8,9 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +32,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -111,13 +115,13 @@ private fun TableRow(
     labelDescription: String? = null,
     cells: @Composable () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
         val frozen =
             Modifier
                 .width(NAME_WIDTH)
                 .defaultMinSize(minHeight = ROW_HEIGHT)
                 .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant))
-                .background(MaterialTheme.colorScheme.surface)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         Column(
             (if (labelClick != null) frozen.clickable(onClick = labelClick) else frozen)
                 .semantics {
@@ -130,7 +134,7 @@ private fun TableRow(
             Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             sublabel?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
         }
-        Row(Modifier.horizontalScroll(scroll)) { cells() }
+        Row(Modifier.fillMaxHeight().horizontalScroll(scroll)) { cells() }
     }
 }
 
@@ -142,11 +146,20 @@ private fun Cell(
     description: String? = null,
     click: (() -> Unit)? = null,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val fill =
+        when {
+            bold -> colors.surfaceContainerHigh
+            click != null && text.isNotEmpty() -> colors.primaryContainer.copy(alpha = 0.4f)
+            else -> Color.Transparent
+        }
     val base =
         Modifier
             .width(width)
+            .fillMaxHeight()
             .defaultMinSize(minHeight = ROW_HEIGHT)
-            .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant))
+            .background(fill)
+            .border(BorderStroke(0.5.dp, colors.outlineVariant))
     Box(
         (if (click != null) base.clickable(onClick = click) else base)
             .semantics {
@@ -182,6 +195,7 @@ private fun NoteCell(
         Box(
             Modifier
                 .width(CELL_WIDTH)
+                .fillMaxHeight()
                 .defaultMinSize(minHeight = ROW_HEIGHT)
                 .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant))
                 .padding(4.dp),

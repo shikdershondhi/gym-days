@@ -1,13 +1,22 @@
 package com.gymdays.app.ui.today
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,10 +28,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.gymdays.app.data.io.MIN_DATE
+import com.gymdays.app.ui.components.EmptyState
+import com.gymdays.app.ui.components.GroupCard
+import com.gymdays.app.ui.components.PrimaryButton
+import com.gymdays.app.ui.components.ReadableWidth
+import com.gymdays.app.ui.components.ScreenHeader
+import com.gymdays.app.ui.components.SecondaryButton
+import com.gymdays.app.ui.components.SectionHeader
+import com.gymdays.app.ui.components.StatChip
+import com.gymdays.app.ui.components.screenGutter
+import com.gymdays.app.ui.theme.Spacing
+import com.gymdays.app.ui.theme.WindowClass
+import com.gymdays.app.ui.theme.rememberWindowClass
 import java.time.LocalDate
 import java.time.ZoneOffset
+
+private val listPadding = PaddingValues(bottom = Spacing.lg)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,23 +56,32 @@ fun TodayScreen(
     val state by vm.ui.collectAsState(initial = null)
     val ui = state ?: return
     var picking by remember { mutableStateOf(false) }
-    LazyColumn(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            Text("Gym Days")
-            Button(onClick = { picking = true }) { Text(ui.date.toString()) }
-        }
-        item { Text(ui.routineName ?: "No active routine") }
-        if (ui.routineName == null) item { Button(onClick = routines) { Text("Choose routine") } }
-        if (ui.cycleOver) {
-            item {
-                Text("${ui.cycleWeeks} weeks done! Start a new cycle?")
-                Button(onClick = { ui.routineId?.let(vm::startCycle) }) { Text("Start new cycle") }
-                TextButton(onClick = routines) { Text("Switch routine") }
+    val split = remember(ui.days, ui.nextUpDayId) { splitNextUp(ui.days, ui.nextUpDayId) }
+    val startDay = { day: DayCardUi -> open(day.dayId, ui.date.toString()) }
+    val gutter = screenGutter()
+    ReadableWidth {
+        Column(Modifier.fillMaxSize().padding(horizontal = gutter)) {
+            ScreenHeader("Gym Days", action = { SecondaryButton(ui.date.toString(), { picking = true }) })
+            if (rememberWindowClass() == WindowClass.Expanded) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                    Column(
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                    ) {
+                        Summary(ui, split.next, vm, routines, startDay)
+                    }
+                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.md), contentPadding = listPadding) {
+                        items(split.rest, key = { it.dayId }) { DayCard(it) { startDay(it) } }
+                    }
+                }
+            } else {
+                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.md), contentPadding = listPadding) {
+                    item { Summary(ui, split.next, vm, routines, startDay) }
+                    if (split.rest.isNotEmpty()) item { SectionHeader("Training days") }
+                    items(split.rest, key = { it.dayId }) { DayCard(it) { startDay(it) } }
+                }
             }
         }
-        item { Text("This week: " + ui.thisWeek.joinToString { (date, name) -> "$date ✓ $name" }.ifEmpty { "No workouts yet" }) }
-        ui.days.find { it.dayId == ui.nextUpDayId }?.let { item { Text("Next up: ${it.name}") } }
-        items(ui.days, key = { it.dayId }) { DayCard(it) { open(it.dayId, ui.date.toString()) } }
     }
     if (picking) {
         val max =
@@ -75,5 +106,57 @@ fun TodayScreen(
                 picking = false
             }) { Text("Select") }
         }, dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } }) { DatePicker(picker) }
+    }
+}
+
+/** Routine state, hero "next up" card, cycle prompt and this week's workouts. Rendered in one column so it can sit in either pane. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Summary(
+    ui: TodayUi,
+    next: DayCardUi?,
+    vm: TodayViewModel,
+    routines: () -> Unit,
+    startDay: (DayCardUi) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        if (ui.routineName == null) {
+            EmptyState(
+                "No active routine",
+                "Pick a routine to see your training days.",
+                action = { PrimaryButton("Choose routine", routines) },
+            )
+        } else {
+            Text(ui.routineName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (ui.cycleOver) {
+            GroupCard(Modifier.fillMaxWidth()) {
+                Text("${ui.cycleWeeks} weeks done! Start a new cycle?", style = MaterialTheme.typography.titleMedium)
+                PrimaryButton("Start new cycle", { ui.routineId?.let(vm::startCycle) }, Modifier.fillMaxWidth())
+                SecondaryButton("Switch routine", routines, Modifier.fillMaxWidth())
+            }
+        }
+        next?.let { day ->
+            GroupCard(onClick = { startDay(day) }, containerColor = MaterialTheme.colorScheme.primaryContainer) {
+                Text("Next up", style = MaterialTheme.typography.labelLarge)
+                Text(day.name, style = MaterialTheme.typography.headlineMedium)
+                day.focus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    StatChip("${day.exerciseCount} exercises")
+                    day.doneThisWeekOn?.let { StatChip("✓ Done this week · $it") }
+                }
+                PrimaryButton("Start workout", { startDay(day) }, Modifier.fillMaxWidth())
+            }
+        }
+        Column {
+            SectionHeader("This week")
+            if (ui.thisWeek.isEmpty()) {
+                Text("No workouts yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    ui.thisWeek.forEach { (date, name) -> StatChip("$date ✓ $name", accent = true) }
+                }
+            }
+        }
     }
 }

@@ -4,10 +4,20 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,6 +67,8 @@ import com.gymdays.app.ui.session.SessionViewModel
 import com.gymdays.app.ui.settings.LicensesScreen
 import com.gymdays.app.ui.settings.SettingsScreen
 import com.gymdays.app.ui.settings.SettingsViewModel
+import com.gymdays.app.ui.theme.WindowClass
+import com.gymdays.app.ui.theme.rememberWindowClass
 import com.gymdays.app.ui.today.TodayScreen
 import com.gymdays.app.ui.today.TodayViewModel
 import kotlinx.coroutines.CancellationException
@@ -145,130 +157,167 @@ fun GymDaysNavHost(
             }
         }
     }
+    val compact = rememberWindowClass() == WindowClass.Compact
+    val current = entry?.destination?.route
+
+    fun selectTab(tab: Tab) {
+        controller.navigate(tab.route) {
+            popUpTo(Routes.TODAY) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
     Scaffold(
         snackbarHost = { SnackbarHost(messages) },
         bottomBar = {
-            if (onboarded) {
+            if (onboarded && compact) {
                 NavigationBar {
                     tabs.forEach { tab ->
                         NavigationBarItem(
-                            selected = entry?.destination?.route == tab.route,
-                            onClick = {
-                                controller.navigate(tab.route) {
-                                    popUpTo(Routes.TODAY) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            selected = current == tab.route,
+                            onClick = { selectTab(tab) },
                             icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                             label = { Text(stringResource(tab.label)) },
+                            colors =
+                                NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                ),
                         )
                     }
                 }
             }
         },
     ) { padding ->
-        NavHost(controller, startDestination = start, modifier = Modifier.padding(padding)) {
-            composable(Routes.ONBOARDING) {
-                val busy by onboarding.busy.collectAsState()
-                val showError by onboarding.showError.collectAsState()
-                OnboardingScreen(busy, showError, onboarding::start)
+        Row(Modifier.padding(padding).consumeWindowInsets(padding)) {
+            if (onboarded && !compact) {
+                // Scaffold's padding already clears the system bars, so the rail adds no insets of its own.
+                NavigationRail(windowInsets = WindowInsets(0)) {
+                    Spacer(Modifier.weight(1f))
+                    tabs.forEach { tab ->
+                        NavigationRailItem(
+                            selected = current == tab.route,
+                            onClick = { selectTab(tab) },
+                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                            label = { Text(stringResource(tab.label)) },
+                            colors =
+                                NavigationRailItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                ),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
             }
-            composable(Routes.TODAY) {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: TodayViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                TodayScreen(vm, { day, date -> controller.navigate(Routes.session(day, date)) }, { controller.navigate(Routes.ROUTINES) })
-            }
-            composable("session/{dayId}/{date}") {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: SessionViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                SessionScreen(vm, { controller.navigate(Routes.guide(it)) }, {
-                    controller.popBackStack(Routes.TODAY, false)
-                    scope.launch { messages.showSnackbar("Workout saved") }
-                })
-            }
-            composable("guide/{exerciseId}") {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: GuideViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                GuideScreen(vm, { controller.navigate(Routes.exerciseHistory(it)) }, { scope.launch { messages.showSnackbar(it) } })
-            }
-            composable("exercise-history/{exerciseId}") {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: ExerciseHistoryViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                ExerciseHistoryScreen(vm) { day, date -> controller.navigate(Routes.session(day, date)) }
-            }
-            composable(Routes.HISTORY) {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: HistoryViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                HistoryScreen(
-                    vm,
-                    { day, date -> controller.navigate(Routes.session(day, date)) },
-                    { controller.navigate(Routes.exerciseHistory(it)) },
-                )
-            }
-            composable(Routes.ROUTINES) {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: RoutinesViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                RoutinesScreen(
-                    vm,
-                    open = { controller.navigate(Routes.routine(it)) },
-                    onShare = { id -> share { shareVm.routineChooser(id, shareTitle) } },
-                    onImport = { controller.navigate(Routes.import(it)) },
-                )
-            }
-            composable(
-                Routes.IMPORT,
-                arguments =
-                    listOf(
-                        navArgument("uri") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
+            NavHost(controller, startDestination = start, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                composable(Routes.ONBOARDING) {
+                    val busy by onboarding.busy.collectAsState()
+                    val showError by onboarding.showError.collectAsState()
+                    OnboardingScreen(busy, showError, onboarding::start)
+                }
+                composable(Routes.TODAY) {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: TodayViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    TodayScreen(
+                        vm,
+                        { day, date -> controller.navigate(Routes.session(day, date)) },
+                        { controller.navigate(Routes.ROUTINES) },
+                    )
+                }
+                composable("session/{dayId}/{date}") {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: SessionViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    SessionScreen(vm, { controller.navigate(Routes.guide(it)) }, {
+                        controller.popBackStack(Routes.TODAY, false)
+                        scope.launch { messages.showSnackbar("Workout saved") }
+                    })
+                }
+                composable("guide/{exerciseId}") {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: GuideViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    GuideScreen(vm, { controller.navigate(Routes.exerciseHistory(it)) }, { scope.launch { messages.showSnackbar(it) } })
+                }
+                composable("exercise-history/{exerciseId}") {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: ExerciseHistoryViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    ExerciseHistoryScreen(vm) { day, date -> controller.navigate(Routes.session(day, date)) }
+                }
+                composable(Routes.HISTORY) {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: HistoryViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    HistoryScreen(
+                        vm,
+                        { day, date -> controller.navigate(Routes.session(day, date)) },
+                        { controller.navigate(Routes.exerciseHistory(it)) },
+                    )
+                }
+                composable(Routes.ROUTINES) {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: RoutinesViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    RoutinesScreen(
+                        vm,
+                        open = { controller.navigate(Routes.routine(it)) },
+                        onShare = { id -> share { shareVm.routineChooser(id, shareTitle) } },
+                        onImport = { controller.navigate(Routes.import(it)) },
+                    )
+                }
+                composable(
+                    Routes.IMPORT,
+                    arguments =
+                        listOf(
+                            navArgument("uri") {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            },
+                        ),
+                ) {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: ImportViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    ImportPreviewScreen(
+                        vm,
+                        onClose = { controller.popBackStack() },
+                        onImported = {
+                            controller.navigate(Routes.ROUTINES) {
+                                popUpTo(Routes.TODAY) { saveState = false }
+                                launchSingleTop = true
+                            }
                         },
-                    ),
-            ) {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: ImportViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                ImportPreviewScreen(
-                    vm,
-                    onClose = { controller.popBackStack() },
-                    onImported = {
-                        controller.navigate(Routes.ROUTINES) {
-                            popUpTo(Routes.TODAY) { saveState = false }
-                            launchSingleTop = true
-                        }
-                    },
-                    onRestored = { controller.navigate(Routes.TODAY) { popUpTo(Routes.TODAY) { inclusive = true } } },
-                )
+                        onRestored = { controller.navigate(Routes.TODAY) { popUpTo(Routes.TODAY) { inclusive = true } } },
+                    )
+                }
+                composable("routine/{id}") {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: RoutineEditorViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    RoutineEditorScreen(vm) { controller.navigate("library-pick/$it") }
+                }
+                composable(Routes.LIBRARY_PICK) {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: LibraryPickViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    LibraryPickScreen(vm, { controller.navigate("custom-exercise/${vm.dayId}") }, { controller.popBackStack() })
+                }
+                composable("custom-exercise/{dayId}") {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: CustomExerciseViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    CustomExerciseScreen(vm) { controller.popBackStack(Routes.LIBRARY_PICK, inclusive = true) }
+                }
+                composable(Routes.PROFILE) {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: ProfileViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    ProfileScreen(vm) { controller.navigate(Routes.SETTINGS) }
+                }
+                composable(Routes.SETTINGS) {
+                    val activity = checkNotNull(LocalActivity.current) as ComponentActivity
+                    val vm: SettingsViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    SettingsScreen(vm, {
+                        controller.navigate("licenses")
+                    }, { share { shareVm.backupChooser(shareTitle) } }, { controller.navigate(Routes.import(it)) })
+                }
+                composable("licenses") { LicensesScreen() }
             }
-            composable("routine/{id}") {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: RoutineEditorViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                RoutineEditorScreen(vm) { controller.navigate("library-pick/$it") }
-            }
-            composable(Routes.LIBRARY_PICK) {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: LibraryPickViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                LibraryPickScreen(vm, { controller.navigate("custom-exercise/${vm.dayId}") }, { controller.popBackStack() })
-            }
-            composable("custom-exercise/{dayId}") {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: CustomExerciseViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                CustomExerciseScreen(vm) { controller.popBackStack(Routes.LIBRARY_PICK, inclusive = true) }
-            }
-            composable(Routes.PROFILE) {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: ProfileViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                ProfileScreen(vm) { controller.navigate(Routes.SETTINGS) }
-            }
-            composable(Routes.SETTINGS) {
-                val activity = checkNotNull(LocalActivity.current) as ComponentActivity
-                val vm: SettingsViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                SettingsScreen(vm, {
-                    controller.navigate("licenses")
-                }, { share { shareVm.backupChooser(shareTitle) } }, { controller.navigate(Routes.import(it)) })
-            }
-            composable("licenses") { LicensesScreen() }
         }
     }
 }
