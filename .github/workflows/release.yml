@@ -1,7 +1,8 @@
 name: Release
 
-# Runs only when the owner pushes a version tag such as v1.0.0.
+# Manual runs on main produce an installable candidate. Version tags publish a release.
 on:
+  workflow_dispatch:
   push:
     tags:
       - 'v*'
@@ -11,6 +12,7 @@ permissions:
 
 jobs:
   release:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the GitHub Release and upload assets
@@ -42,7 +44,20 @@ jobs:
           GYMDAYS_KEY_PASSWORD: ${{ secrets.GYMDAYS_KEY_PASSWORD }}
         run: ./gradlew testDebugUnitTest assembleRelease
 
+      - name: Remove keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/gymdays-release.jks"
+
+      - name: Upload signed candidate
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gym-days-candidate-${{ github.sha }}
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
       - name: Name the APK and write its SHA-256
+        if: github.event_name == 'push'
         run: |
           set -euo pipefail
           apk="gym-days-${GITHUB_REF_NAME}.apk"
@@ -50,12 +65,9 @@ jobs:
           sha256sum "${apk}" > "${apk}.sha256"
           cat "${apk}.sha256"
 
-      - name: Remove keystore
-        if: always()
-        run: rm -f "${RUNNER_TEMP}/gymdays-release.jks"
-
       # Third-party action (MIT), pinned to the commit of tag v3.0.5.
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
+        if: github.event_name == 'push'
         with:
           files: |
             gym-days-${{ github.ref_name }}.apk
