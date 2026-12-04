@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,6 +77,28 @@ fun ScreenScaffold(
 ) {
     ReadableWidth(modifier) {
         Column(Modifier.fillMaxSize().padding(horizontal = screenGutter())) {
+            ScreenHeader(title, action = action)
+            content()
+        }
+    }
+}
+
+/** Like [ScreenScaffold] but the whole page (header included) scrolls; for form-style screens. */
+@Composable
+fun ScrollingScreen(
+    title: String,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ReadableWidth(modifier) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = screenGutter())
+                .padding(bottom = Spacing.lg),
+        ) {
             ScreenHeader(title, action = action)
             content()
         }

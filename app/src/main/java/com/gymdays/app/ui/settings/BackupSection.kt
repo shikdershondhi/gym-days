@@ -3,17 +3,15 @@ package com.gymdays.app.ui.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.gymdays.app.R
+import com.gymdays.app.ui.components.GroupCard
+import com.gymdays.app.ui.components.SecondaryButton
 
 /**
  * Backup controls for the Settings screen: share a full backup, or pick a `.gymdays` file to restore.
@@ -26,9 +24,9 @@ fun BackupSection(
     modifier: Modifier = Modifier,
 ) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(onRestoreFile) }
-    Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    GroupCard(modifier) {
         Text(stringResource(R.string.backup_section_title), style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(onClick = onExport) { Text(stringResource(R.string.export_full_backup)) }
-        OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.restore_from_file)) }
+        SecondaryButton(stringResource(R.string.export_full_backup), onExport, Modifier.fillMaxWidth())
+        SecondaryButton(stringResource(R.string.restore_from_file), { picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth())
     }
 }
