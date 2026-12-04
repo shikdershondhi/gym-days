@@ -14,6 +14,14 @@ Use a disposable test profile and synthetic workout data for these checks.
 - [x] Use the in-app file picker to select a routine file. Confirm the selected routine appears in the import preview.
 - [x] Export a full backup from Settings, change the synthetic profile and workout data, then pick that backup and confirm restore. Verify the profile, photo, routine, workout history and weight log match the backup.
 
+## In-app updates
+
+- [ ] In Settings > About, tap **Check for updates** on the latest build and confirm it shows the installed version. Repeat offline and confirm the error offers **Retry**.
+- [ ] On an older build signed with the same key as a newer test release, check for updates and confirm the new version and abbreviated release notes fit on a compact phone. Rotate while checking and downloading. Confirm the state persists.
+- [ ] Cancel a download after progress starts, then retry. Confirm cancellation returns to the available update and no partial APK appears in the update cache.
+- [ ] With synthetic release responses, verify a missing APK or checksum shows **No installable update found**. Try a malformed checksum and a mismatched APK. Confirm each is rejected before the installer can open.
+- [ ] With `REQUEST_INSTALL_PACKAGES` approval disabled for Gym Days, verify **Install update** shows the permission explanation and opens Android’s settings for Gym Days. After granting approval, return and tap **Install update** to open the installer. Cancel once, then confirm the installation on retry. Check that the app version changes and the synthetic workout data survives.
+
 ## Visual pass: UI redesign
 
 Reference phone is a Pixel 10 (about 411 x 922 dp, 1080 x 2400 at 420 dpi). Checked items below were run on that size: a tablet with its display overridden to 1080 x 2424 at 420 dpi (dark and light, font scale 1.5), plus the API 35 emulator for the instrumented suite. Unchecked items still need a person on the real phone.

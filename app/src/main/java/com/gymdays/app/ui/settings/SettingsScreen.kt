@@ -31,8 +31,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
     vm: SettingsViewModel,
+    updateVm: UpdateViewModel,
     licenses: () -> Unit,
     onExport: () -> Unit,
     onRestore: (Uri) -> Unit,
@@ -109,6 +110,7 @@ fun SettingsScreen(
                 )
                 Text(stringResource(R.string.creator_name), style = MaterialTheme.typography.labelLarge)
             }
+            UpdateSection(updateVm)
         }
     }
 }

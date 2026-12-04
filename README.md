@@ -20,6 +20,12 @@ Run `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug` to verify 
 3. Open the APK and confirm the install.
 4. Optional: check the download matches `gym-days-vX.Y.Z.apk.sha256`. On a computer: `sha256sum -c gym-days-vX.Y.Z.apk.sha256` (Linux/macOS) or `Get-FileHash gym-days-vX.Y.Z.apk` (Windows PowerShell) and compare.
 
+## Updating from the app
+
+Gym Days uses its `INTERNET` permission for exercise media and manual update checks against public GitHub Releases.
+In Settings > About, tap **Check for updates**, then **Download and install** to download and verify the APK.
+Tap **Install update** to open Android’s installer. If prompted, allow installs from Gym Days and return to tap **Install update** again.
+
 There is no cloud backup. Use Settings, Backup to export a `.gymdays` file and keep it somewhere safe. Maintainers: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Exercise image credits

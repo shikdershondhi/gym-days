@@ -67,6 +67,7 @@ import com.gymdays.app.ui.session.SessionViewModel
 import com.gymdays.app.ui.settings.LicensesScreen
 import com.gymdays.app.ui.settings.SettingsScreen
 import com.gymdays.app.ui.settings.SettingsViewModel
+import com.gymdays.app.ui.settings.UpdateViewModel
 import com.gymdays.app.ui.theme.WindowClass
 import com.gymdays.app.ui.theme.rememberWindowClass
 import com.gymdays.app.ui.today.TodayScreen
@@ -330,7 +331,8 @@ fun GymDaysNavHost(
                 composable(Routes.SETTINGS) {
                     val activity = checkNotNull(LocalActivity.current) as ComponentActivity
                     val vm: SettingsViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                    SettingsScreen(vm, {
+                    val updateVm: UpdateViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    SettingsScreen(vm, updateVm, {
                         controller.navigate("licenses")
                     }, { share { shareVm.backupChooser(shareTitle) } }, { controller.navigate(Routes.import(it)) })
                 }

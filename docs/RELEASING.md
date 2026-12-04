@@ -45,6 +45,11 @@ The release workflow (`.github/workflows/release.yml`) runs when a tag starting 
 4. Open the Release page when the workflow finishes. It contains `gym-days-v1.0.0.apk` and `gym-days-v1.0.0.apk.sha256`.
 5. Before announcing, install the APK from the Release on a real phone and run `docs/QA-checklist.md`.
 
+### Assets required for in-app updates
+
+Keep both `gym-days-v<version>.apk` and `gym-days-v<version>.apk.sha256` on the release. Settings > About looks up those exact names using the release tag.
+The workflow runs `sha256sum "${apk}" > "${apk}.sha256"`. It writes one line containing 64 hexadecimal digits, two spaces, the exact APK filename and a trailing newline.
+
 ## Building locally
 
 `./gradlew assembleRelease` with the four `GYMDAYS_*` environment variables unset produces an **unsigned** minified APK (not installable). With all four set (`GYMDAYS_KEYSTORE_PATH`, `GYMDAYS_KEYSTORE_PASSWORD`, `GYMDAYS_KEY_ALIAS`, `GYMDAYS_KEY_PASSWORD`) it is signed. Set them only in your own shell session.
