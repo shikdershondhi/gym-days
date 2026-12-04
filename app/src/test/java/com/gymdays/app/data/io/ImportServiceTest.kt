@@ -16,6 +16,7 @@ import com.gymdays.app.data.seed.AssetReader
 import com.gymdays.app.data.seed.BuiltInSeeder
 import com.gymdays.app.data.seed.SeedFlagStore
 import com.gymdays.app.domain.ImageUrlPolicy
+import com.gymdays.app.domain.ThemeMode
 import com.gymdays.app.domain.WeightUnit
 import com.gymdays.app.domain.YouTubeLinks
 import kotlinx.coroutines.flow.first
@@ -118,6 +119,31 @@ class ImportServiceTest : RepoFixture() {
             assertNotNull(BitmapFactory.decodeFile(File(context.filesDir, restored).path))
         }
 
+    @Test fun gymMembershipStaysLocalAcrossExportAndRestore() =
+        runBlocking {
+            profile.update { it.copy(displayName = "Sample", membershipNumber = "SAMPLE-009") }
+            profile.setThemeMode(ThemeMode.DARK)
+            profile.setPhoto(context.filesDir, { png().inputStream() }, membership = true)
+            val card = File(context.filesDir, requireNotNull(profile.profile.first().membershipPhoto))
+            val original = card.readBytes()
+            val archive = writer.exportBackup(temp.root)
+            ZipFile(archive).use { zip ->
+                val json = zip.getInputStream(zip.getEntry("backup.json")).bufferedReader().use { it.readText() }
+                assertFalse(json.contains("membership", ignoreCase = true))
+                assertFalse(json.contains("SAMPLE-009"))
+                assertFalse(zip.entries().asSequence().any { it.name.startsWith("media/") })
+            }
+
+            profile.update { it.copy(displayName = "Another sample", membershipNumber = "SAMPLE-010") }
+            service.restoreBackup(preview(archive.readBytes()) as ReadResult.Backup)
+            val restored = profile.profile.first()
+            assertEquals("Sample", restored.displayName)
+            assertEquals("SAMPLE-010", restored.membershipNumber)
+            assertEquals("media/${card.name}", restored.membershipPhoto)
+            assertTrue(original.contentEquals(card.readBytes()))
+            assertEquals(ThemeMode.DARK, profile.themeMode.first())
+        }
+
     private fun entriesOf(file: File): ByteArray =
         ZipFile(file).use { zip ->
             ZipFixture.zip(
@@ -211,7 +237,7 @@ class ImportServiceTest : RepoFixture() {
         runBlocking {
             routines.rename(routine, "Leg Day")
             val bytes = entriesOf(writer.exportRoutine(routine, temp.root))
-            routines.delete(routine)
+            db.routineDao().deleteRoutine(routine)
             val first = service.importRoutine(preview(bytes) as ReadResult.Routine)
             val second = service.importRoutine(preview(bytes) as ReadResult.Routine)
             assertEquals(
@@ -424,7 +450,7 @@ class ImportServiceTest : RepoFixture() {
             val session = start()
             profile.logBodyWeight(date, 81.5)
             val bytes = entriesOf(writer.exportBackup(temp.root))
-            routines.delete(routine)
+            db.routineDao().deleteRoutine(routine)
             routines.create("Something else")
             service.restoreBackup(preview(bytes) as ReadResult.Backup)
             assertEquals(
@@ -468,7 +494,7 @@ class ImportServiceTest : RepoFixture() {
                     .dayId,
             ) // what the app really writes
             val bytes = entriesOf(writer.exportBackup(temp.root))
-            routines.delete(routine)
+            db.routineDao().deleteRoutine(routine)
             service.restoreBackup(preview(bytes) as ReadResult.Backup)
             assertEquals(
                 listOf(WeekNoteEntity(cycle.id, "", 1, "felt strong")),

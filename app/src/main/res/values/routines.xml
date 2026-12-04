@@ -7,6 +7,8 @@
     <string name="duplicate_routine">Duplicate</string>
     <string name="rename_routine">Rename</string>
     <string name="delete_routine">Delete</string>
+    <string name="delete_routine_menu">Delete routine</string>
+    <string name="switch_routine_first">Switch to another routine first</string>
     <string name="routine_delete_warning">Delete \"%1$s\"? This also deletes its workout history. This can\'t be undone.</string>
     <string name="field_name">Name</string>
     <string name="cycle_weeks">Cycle length (weeks)</string>

@@ -38,14 +38,16 @@ class SessionViewModelTest : RepoFixture() {
         Dispatchers.resetMain()
     }
 
-    private fun model(selected: LocalDate = date) =
-        SessionViewModel(
-            SavedStateHandle(mapOf("dayId" to day, "date" to selected.toString())),
-            routines,
-            sessions,
-            profile,
-            clock,
-        ).also(models::add)
+    private fun model(
+        selected: LocalDate = date,
+        existingOnly: Boolean = false,
+    ) = SessionViewModel(
+        SavedStateHandle(mapOf("dayId" to day, "date" to selected.toString(), "existingOnly" to existingOnly)),
+        routines,
+        sessions,
+        profile,
+        clock,
+    ).also(models::add)
 
     @Test fun toggleUpdatesDoneCount() =
         runBlocking {
@@ -132,6 +134,24 @@ class SessionViewModelTest : RepoFixture() {
                     .first()
                     .session.id,
             )
+        }
+
+    @Test fun missingHistorySessionDoesNotStartAnotherWorkout() =
+        runBlocking {
+            val id = start()
+            assertEquals(
+                id,
+                model(existingOnly = true)
+                    .ui
+                    .filterNotNull()
+                    .first()
+                    .session.id,
+            )
+            sessions.deleteSession(id)
+            val vm = model(existingOnly = true)
+            vm.error.filterNotNull().first()
+            assertNull(vm.ui.value)
+            assertTrue(history.sessions(routine).first().isEmpty())
         }
 
     @Test fun futureDateClampedBeforeStarting() =

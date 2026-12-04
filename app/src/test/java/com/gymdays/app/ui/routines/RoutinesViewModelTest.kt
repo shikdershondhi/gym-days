@@ -4,6 +4,7 @@ import com.gymdays.app.data.repo.RepoFixture
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -27,14 +28,32 @@ class RoutinesViewModelTest : RepoFixture() {
 
     @Test fun deleteRequiresConfirm() =
         runBlocking {
-            val item = routines.observe(routine).first()!!.routine
+            val inactive = routines.create("Second")
+            val item = routines.observe(inactive).first()!!.routine
             vm.requestDelete(item)
             vm.cancelDelete()
             vm.confirmDelete()
-            assertNotNull(routines.observe(routine).first())
+            assertNotNull(routines.observe(inactive).first())
             vm.requestDelete(item)
             vm.confirmDelete()
-            assertNull(routines.observe(routine).first())
+            assertNull(routines.observe(inactive).first())
+        }
+
+    @Test fun confirmRejectsRoutineActivatedWhileDialogWasOpen() =
+        runBlocking {
+            val inactive = routines.create("Second")
+            vm.requestDelete(routines.observe(inactive).first()!!.routine)
+            routines.setActive(inactive)
+            assertFalse(vm.confirmDelete())
+            assertNull(vm.pendingDelete.value)
+            assertEquals(
+                inactive,
+                routines
+                    .observeActive()
+                    .first()
+                    ?.routine
+                    ?.id,
+            )
         }
 
     @Test fun duplicateAppearsInList() =

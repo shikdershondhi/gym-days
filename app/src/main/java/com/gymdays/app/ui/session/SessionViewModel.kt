@@ -37,10 +37,16 @@ class SessionViewModel
         val ui =
             flow<SessionUi> {
                 val dayId = requireNotNull(args.get<String>("dayId"))
-                val date = minOf(LocalDate.now(clock), LocalDate.parse(args.get<String>("date")))
+                val date = LocalDate.parse(args.get<String>("date"))
                 val active = requireNotNull(routines.observeActive().first())
                 require(active.days.any { it.day.id == dayId })
-                emitAll(sessions.observeSession(sessions.startOrResume(active.routine.id, dayId, date)))
+                val id =
+                    if (args.get<Boolean>("existingOnly") == true) {
+                        requireNotNull(sessions.findSessionId(dayId, date))
+                    } else {
+                        sessions.startOrResume(active.routine.id, dayId, minOf(LocalDate.now(clock), date))
+                    }
+                emitAll(sessions.observeSession(id))
             }.catch { failure ->
                 if (failure !is Exception || failure is kotlinx.coroutines.CancellationException) throw failure
                 openFailure.value = "This workout could not be opened. Return to Today and select a workout again."
@@ -70,6 +76,8 @@ class SessionViewModel
         suspend fun setSessionNote(text: String) {
             ui.value?.let { sessions.setSessionNote(it.session.id, text) }
         }
+
+        suspend fun deleteSession(id: String) = sessions.deleteSession(id)
 
         suspend fun finish() {
             ui.value?.let { sessions.finish(it.session.id) }

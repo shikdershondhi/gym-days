@@ -3,6 +3,7 @@ package com.gymdays.app.ui.today
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymdays.app.data.io.MIN_DATE
+import com.gymdays.app.data.profile.ProfileRepository
 import com.gymdays.app.data.repo.HistoryRepository
 import com.gymdays.app.data.repo.RoutineRepository
 import com.gymdays.app.domain.CycleMath
@@ -32,11 +33,13 @@ data class TodayUi(
     val routineName: String? = null,
     val days: List<DayCardUi> = emptyList(),
     val nextUpDayId: String? = null,
-    val thisWeek: List<Pair<LocalDate, String>> = emptyList(),
     val cycleOver: Boolean = false,
     val cycleWeeks: Int = 0,
     val routineId: String? = null,
-)
+    val displayName: String = "",
+) {
+    val daysTotal get() = days.size
+}
 
 @HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,42 +49,38 @@ class TodayViewModel
         private val routines: RoutineRepository,
         history: HistoryRepository,
         private val clock: Clock,
+        profile: ProfileRepository,
     ) : ViewModel() {
         val today get() = LocalDate.now(clock)
         private val date = MutableStateFlow(today)
         val ui =
-            routines.observeActive().flatMapLatest { active ->
-                if (active == null) return@flatMapLatest date.map { TodayUi(it) }
-                val routine = active.routine
-                combine(
-                    date,
-                    history.lastDonePerDay(routine.id),
-                    history.thisWeek(routine.id),
-                    history.cycles(routine.id),
-                ) { selected, last, week, cycles ->
-                    val cycle = cycles.find { it.endedAt == null }
-                    val days =
-                        active.days.map { (day, exercises) ->
-                            val done =
-                                last[day.id]?.takeIf {
-                                    cycle != null &&
-                                        CycleMath.weekIndex(cycle.startDate, it) == CycleMath.weekIndex(cycle.startDate, today) &&
-                                        (it to day.name) in week
-                                }
-                            DayCardUi(day.id, day.name, day.focus, exercises.size, done)
-                        }
-                    TodayUi(
-                        selected,
-                        routine.name,
-                        days,
-                        NextUp.pick(active.days.map { DayRef(it.day.id, it.day.position) }, last),
-                        week,
-                        cycle?.let { CycleMath.isOver(it.startDate, it.weeks, today) } == true,
-                        cycle?.weeks ?: routine.cycleWeeks,
-                        routine.id,
-                    )
-                }
-            }
+            combine(
+                routines.observeActive().flatMapLatest { active ->
+                    if (active == null) return@flatMapLatest date.map { TodayUi(it) }
+                    val routine = active.routine
+                    combine(
+                        date,
+                        history.lastDonePerDay(routine.id),
+                        history.thisWeek(routine.id),
+                        history.cycles(routine.id),
+                    ) { selected, last, week, cycles ->
+                        val cycle = cycles.find { it.endedAt == null }
+                        TodayUi(
+                            date = selected,
+                            routineName = routine.name,
+                            days =
+                                active.days.map { (day, exercises) ->
+                                    DayCardUi(day.id, day.name, day.focus, exercises.size, week[day.id])
+                                },
+                            nextUpDayId = NextUp.pick(active.days.map { DayRef(it.day.id, it.day.position) }, last),
+                            cycleOver = cycle?.let { CycleMath.isOver(it.startDate, it.weeks, today) } == true,
+                            cycleWeeks = cycle?.weeks ?: routine.cycleWeeks,
+                            routineId = routine.id,
+                        )
+                    }
+                },
+                profile.profile.map { it.displayName },
+            ) { state, name -> state.copy(displayName = name) }
 
         fun setDate(value: LocalDate) {
             if (value in MIN_DATE..today) date.value = value

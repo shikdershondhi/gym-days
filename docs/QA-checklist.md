@@ -14,6 +14,14 @@ Use a disposable test profile and synthetic workout data for these checks.
 - [x] Use the in-app file picker to select a routine file. Confirm the selected routine appears in the import preview.
 - [x] Export a full backup from Settings, change the synthetic profile and workout data, then pick that backup and confirm restore. Verify the profile, photo, routine, workout history and weight log match the backup.
 
+## In-app updates
+
+- [ ] In Settings > About, tap **Check for updates** on the latest build. Confirm the **You're up to date** dialog shows the installed version and **OK** dismisses it. Repeat offline and confirm the error dialog offers **Retry** and **Close**.
+- [ ] On an older build signed with the same key as a newer test release, confirm the **Update available** dialog shows the new version and scrollable release notes on a compact phone. Tap **Later** to dismiss it, then check again. Rotate while checking and downloading and confirm the state persists.
+- [ ] Tap outside the download dialog and confirm it stays open. Tap **Cancel** after progress starts, then retry. Confirm cancellation returns to the available update dialog and no partial APK appears in the update cache.
+- [ ] With synthetic release responses, verify a missing APK or checksum shows **No installable update found** in an error dialog. Try a malformed checksum and a mismatched APK. Confirm each is rejected before the installer can open.
+- [ ] With `REQUEST_INSTALL_PACKAGES` approval disabled for Gym Days, verify **Install update** shows the permission explanation and opens Android’s settings for Gym Days. After granting approval, return and tap **Install update** to open the installer. Cancel once, then confirm the installation on retry. Check that the app version changes and the synthetic workout data survives.
+
 ## Visual pass: UI redesign
 
 Reference phone is a Pixel 10 (about 411 x 922 dp, 1080 x 2400 at 420 dpi). Checked items below were run on that size: a tablet with its display overridden to 1080 x 2424 at 420 dpi (dark and light, font scale 1.5), plus the API 35 emulator for the instrumented suite. Unchecked items still need a person on the real phone.

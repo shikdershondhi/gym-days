@@ -67,6 +67,7 @@ import com.gymdays.app.ui.session.SessionViewModel
 import com.gymdays.app.ui.settings.LicensesScreen
 import com.gymdays.app.ui.settings.SettingsScreen
 import com.gymdays.app.ui.settings.SettingsViewModel
+import com.gymdays.app.ui.settings.UpdateViewModel
 import com.gymdays.app.ui.theme.WindowClass
 import com.gymdays.app.ui.theme.rememberWindowClass
 import com.gymdays.app.ui.today.TodayScreen
@@ -90,7 +91,8 @@ object Routes {
     fun session(
         dayId: String,
         date: String,
-    ) = "session/$dayId/$date"
+        existingOnly: Boolean = false,
+    ) = "session/$dayId/$date?existingOnly=$existingOnly"
 
     fun guide(exerciseId: String) = "guide/$exerciseId"
 
@@ -111,6 +113,7 @@ private val tabs =
         Tab(Routes.ROUTINES, R.string.routines, R.drawable.ic_routines),
         Tab(Routes.HISTORY, R.string.history, R.drawable.ic_history),
         Tab(Routes.PROFILE, R.string.profile, R.drawable.ic_profile),
+        Tab(Routes.SETTINGS, R.string.settings, R.drawable.ic_settings),
     )
 
 @Composable
@@ -161,10 +164,16 @@ fun GymDaysNavHost(
     val current = entry?.destination?.route
 
     fun selectTab(tab: Tab) {
+        // Switching tabs always opens the destination in its default state: nothing is saved or restored, and
+        // arriving back on Today recreates it (inclusive pop) so its chosen date also resets.
+        val resetToday = tab.route == Routes.TODAY && current != Routes.TODAY
         controller.navigate(tab.route) {
-            popUpTo(Routes.TODAY) { saveState = true }
+            popUpTo(Routes.TODAY) {
+                inclusive = resetToday
+                saveState = false
+            }
             launchSingleTop = true
-            restoreState = true
+            restoreState = false
         }
     }
     Scaffold(
@@ -227,13 +236,30 @@ fun GymDaysNavHost(
                         { controller.navigate(Routes.ROUTINES) },
                     )
                 }
-                composable("session/{dayId}/{date}") {
+                composable(
+                    "session/{dayId}/{date}?existingOnly={existingOnly}",
+                    arguments =
+                        listOf(
+                            navArgument("existingOnly") {
+                                type = NavType.BoolType
+                                defaultValue = false
+                            },
+                        ),
+                ) {
                     val activity = checkNotNull(LocalActivity.current) as ComponentActivity
                     val vm: SessionViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                    SessionScreen(vm, { controller.navigate(Routes.guide(it)) }, {
-                        controller.popBackStack(Routes.TODAY, false)
-                        scope.launch { messages.showSnackbar("Workout saved") }
-                    })
+                    SessionScreen(
+                        vm,
+                        guide = { controller.navigate(Routes.guide(it)) },
+                        saved = {
+                            controller.popBackStack(Routes.TODAY, false)
+                            scope.launch { messages.showSnackbar("Workout saved") }
+                        },
+                        deleted = {
+                            controller.popBackStack()
+                            scope.launch { messages.showSnackbar("Workout deleted") }
+                        },
+                    )
                 }
                 composable("guide/{exerciseId}") {
                     val activity = checkNotNull(LocalActivity.current) as ComponentActivity
@@ -243,14 +269,14 @@ fun GymDaysNavHost(
                 composable("exercise-history/{exerciseId}") {
                     val activity = checkNotNull(LocalActivity.current) as ComponentActivity
                     val vm: ExerciseHistoryViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                    ExerciseHistoryScreen(vm) { day, date -> controller.navigate(Routes.session(day, date)) }
+                    ExerciseHistoryScreen(vm) { day, date -> controller.navigate(Routes.session(day, date, existingOnly = true)) }
                 }
                 composable(Routes.HISTORY) {
                     val activity = checkNotNull(LocalActivity.current) as ComponentActivity
                     val vm: HistoryViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
                     HistoryScreen(
                         vm,
-                        { day, date -> controller.navigate(Routes.session(day, date)) },
+                        { day, date -> controller.navigate(Routes.session(day, date, existingOnly = true)) },
                         { controller.navigate(Routes.exerciseHistory(it)) },
                     )
                 }
@@ -307,12 +333,13 @@ fun GymDaysNavHost(
                 composable(Routes.PROFILE) {
                     val activity = checkNotNull(LocalActivity.current) as ComponentActivity
                     val vm: ProfileViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                    ProfileScreen(vm) { controller.navigate(Routes.SETTINGS) }
+                    ProfileScreen(vm)
                 }
                 composable(Routes.SETTINGS) {
                     val activity = checkNotNull(LocalActivity.current) as ComponentActivity
                     val vm: SettingsViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                    SettingsScreen(vm, {
+                    val updateVm: UpdateViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+                    SettingsScreen(vm, updateVm, {
                         controller.navigate("licenses")
                     }, { share { shareVm.backupChooser(shareTitle) } }, { controller.navigate(Routes.import(it)) })
                 }

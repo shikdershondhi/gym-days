@@ -74,6 +74,9 @@ interface RoutineDao {
     @Query("SELECT * FROM routine_exercise WHERE dayId = :dayId ORDER BY position, id")
     fun exercisesForDay(dayId: String): Flow<List<RoutineExerciseWithExercise>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM routine WHERE id = :id AND isActive)")
+    suspend fun isActive(id: String): Boolean
+
     @Query("DELETE FROM routine WHERE id = :id")
     suspend fun deleteRoutine(id: String)
 

@@ -97,6 +97,43 @@ class RoutineRepositoryTest : RepoFixture() {
             assertEquals(2, routines.sessionCountForDay(day))
         }
 
+    @Test fun activeRoutineCannotBeDeleted() =
+        runBlocking {
+            val session = start()
+            assertFalse(routines.delete(routine))
+            assertEquals(
+                routine,
+                routines
+                    .observeActive()
+                    .first()
+                    ?.routine
+                    ?.id,
+            )
+            assertEquals(
+                session,
+                history
+                    .sessions(routine)
+                    .first()
+                    .single()
+                    .id,
+            )
+        }
+
+    @Test fun inactiveRoutineCanBeDeleted() =
+        runBlocking {
+            val second = routines.create("Second")
+            assertTrue(routines.delete(second))
+            assertNull(routines.observe(second).first())
+            assertEquals(
+                routine,
+                routines
+                    .observeActive()
+                    .first()
+                    ?.routine
+                    ?.id,
+            )
+        }
+
     @Test fun deleteDayRemovesItsSessions() =
         runBlocking {
             start()

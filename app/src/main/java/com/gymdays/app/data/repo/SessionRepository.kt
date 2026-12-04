@@ -63,6 +63,13 @@ class SessionRepository
                 session.id
             }
 
+        suspend fun findSessionId(
+            dayId: String,
+            date: LocalDate,
+        ) = dao.find(dayId, date)?.id
+
+        suspend fun deleteSession(id: String) = dao.deleteSession(id)
+
         fun observeSession(id: String) =
             db.invalidationTracker.createFlow("session", "session_entry", "routine_day", "routine_exercise").mapNotNull {
                 db.withTransaction {

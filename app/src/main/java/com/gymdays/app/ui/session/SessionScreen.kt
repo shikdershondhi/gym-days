@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -45,6 +48,7 @@ import com.gymdays.app.data.io.MAX_TEXT
 import com.gymdays.app.data.repo.EntryUi
 import com.gymdays.app.domain.Weight
 import com.gymdays.app.domain.WeightUnit
+import com.gymdays.app.ui.components.DeleteSessionDialog
 import com.gymdays.app.ui.components.GroupCard
 import com.gymdays.app.ui.components.PrimaryButton
 import com.gymdays.app.ui.components.ReadableWidth
@@ -60,6 +64,7 @@ fun SessionScreen(
     vm: SessionViewModel,
     guide: (String) -> Unit,
     saved: () -> Unit,
+    deleted: () -> Unit,
 ) {
     val openError by vm.error.collectAsState()
     val state by vm.ui.collectAsState()
@@ -67,11 +72,20 @@ fun SessionScreen(
     val scope = rememberCoroutineScope()
     var edit by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
     ReadableWidth {
         Column(Modifier.fillMaxSize().imePadding().padding(horizontal = screenGutter())) {
             val ui = state
             Column(Modifier.padding(top = Spacing.lg, bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text("Workout session", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Workout session",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (ui != null) SessionOptions { confirmDelete = true }
+                }
                 openError?.let {
                     GroupCard(Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.errorContainer) {
                         Text(it, color = MaterialTheme.colorScheme.onErrorContainer)
@@ -117,6 +131,18 @@ fun SessionScreen(
                 },
                 Modifier.fillMaxWidth().padding(vertical = Spacing.md),
             )
+            if (confirmDelete) {
+                DeleteSessionDialog(
+                    ui.dayName,
+                    ui.session.date,
+                    dismiss = { confirmDelete = false },
+                    delete = { vm.deleteSession(ui.session.id) },
+                    deleted = {
+                        confirmDelete = false
+                        deleted()
+                    },
+                )
+            }
             ui.entries.find { it.entryId == edit }?.let { entry ->
                 WeightEditSheet(entry, unit, error, { text ->
                     scope.launch {
@@ -127,6 +153,25 @@ fun SessionScreen(
                     }
                 }, { edit = null })
             }
+        }
+    }
+}
+
+@Composable
+private fun SessionOptions(delete: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "Workout options")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.delete_session)) },
+                onClick = {
+                    expanded = false
+                    delete()
+                },
+            )
         }
     }
 }

@@ -44,16 +44,16 @@ class RoutinesViewModel
         suspend fun setActive(id: String) = repo.setActive(id)
 
         fun requestDelete(item: RoutineEntity) {
-            deletion.value = item
+            if (!item.isActive) deletion.value = item
         }
 
         fun cancelDelete() {
             deletion.value = null
         }
 
-        suspend fun confirmDelete() {
-            val item = deletion.value ?: return
+        suspend fun confirmDelete(): Boolean {
+            val item = deletion.value ?: return true
             cancelDelete()
-            repo.delete(item.id)
+            return repo.delete(item.id)
         }
     }

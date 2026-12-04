@@ -1,6 +1,7 @@
 package com.gymdays.app.data.db.dao
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -14,6 +15,9 @@ import java.time.LocalDate
 
 @Dao
 interface SessionDao {
+    @Query("DELETE FROM session WHERE id = :id")
+    suspend fun deleteSession(id: String)
+
     @Query("DELETE FROM session_entry")
     suspend fun deleteAllEntries()
 
@@ -31,6 +35,14 @@ interface SessionDao {
 
     @Query("SELECT * FROM session WHERE routineId=:routineId ORDER BY date DESC, startedAt DESC")
     fun sessions(routineId: String): Flow<List<SessionEntity>>
+
+    @Query(
+        """
+        SELECT s.*, (SELECT COUNT(*) FROM session_entry e WHERE e.sessionId = s.id AND e.done) AS doneCount
+        FROM session s WHERE s.routineId = :routineId ORDER BY s.date DESC, s.startedAt DESC
+        """,
+    )
+    fun sessionSummaries(routineId: String): Flow<List<SessionSummary>>
 
     @Query("UPDATE session_entry SET done=:done WHERE id=:id")
     suspend fun setDone(
@@ -104,3 +116,8 @@ interface SessionDao {
     )
     fun entriesForExercise(exerciseId: String): Flow<List<EntryWithDate>>
 }
+
+data class SessionSummary(
+    @Embedded val session: SessionEntity,
+    val doneCount: Int,
+)

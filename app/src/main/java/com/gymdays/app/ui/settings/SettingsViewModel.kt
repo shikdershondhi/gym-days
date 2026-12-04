@@ -7,6 +7,7 @@ import com.gymdays.app.data.library.LibraryRepository
 import com.gymdays.app.data.library.RefreshResult
 import com.gymdays.app.data.profile.ProfileRepository
 import com.gymdays.app.data.seed.BuiltInSeeder
+import com.gymdays.app.domain.ThemeMode
 import com.gymdays.app.domain.WeightUnit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,6 +27,7 @@ class SettingsViewModel
         @ApplicationContext private val context: Context,
     ) : ViewModel() {
         val profile = repo.profile
+        val themeMode = repo.themeMode
         private val running = MutableStateFlow(false)
         val busy = running.asStateFlow()
         private var copiesAdded = 0
@@ -40,6 +42,8 @@ class SettingsViewModel
         }
 
         suspend fun setUnit(unit: WeightUnit) = repo.update { it.copy(unit = unit) }
+
+        suspend fun setThemeMode(mode: ThemeMode) = repo.setThemeMode(mode)
 
         suspend fun refresh() =
             runAction {

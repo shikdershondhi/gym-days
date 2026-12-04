@@ -1,16 +1,30 @@
 package com.gymdays.app.ui.today
 
 import com.gymdays.app.data.io.MIN_DATE
+import com.gymdays.app.data.profile.ProfileRepository
+import com.gymdays.app.data.profile.profileStore
 import com.gymdays.app.data.repo.RepoFixture
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 import java.time.LocalDate
 
 class TodayViewModelTest : RepoFixture() {
-    private fun model() = TodayViewModel(routines, history, clock)
+    private val profile by lazy { ProfileRepository(RuntimeEnvironment.getApplication().profileStore, db) }
+
+    private fun model() = TodayViewModel(routines, history, clock, profile)
+
+    @Test fun displaysProfileNameAndTotalTrainingDays() =
+        runBlocking {
+            profile.update { it.copy(displayName = "Example") }
+            routines.addDay(routine, "Day B")
+            val ui = model().ui.first()
+            assertEquals("Example", ui.displayName)
+            assertEquals(2, ui.daysTotal)
+        }
 
     @Test fun nextUpHighlightsLeastRecentDay() =
         runBlocking {
