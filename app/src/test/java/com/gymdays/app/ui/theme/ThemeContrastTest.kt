@@ -37,6 +37,15 @@ class ThemeContrastTest {
         }
     }
 
+    @Test fun controlOutlinesAreVisibleOnCards() {
+        for (scheme in listOf(LightColors, DarkColors)) {
+            val a = scheme.outline.luminance()
+            val b = scheme.surfaceContainer.luminance()
+            val ratio = (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05)
+            assertTrue("outline on card has contrast $ratio", ratio >= 3.0)
+        }
+    }
+
     @Test fun accentIsLimeInBothThemes() {
         for (accent in listOf(DarkColors.primary, LightColors.primary, LightColors.primaryContainer, DarkColors.onPrimary)) {
             val hue = hue(accent)

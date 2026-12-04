@@ -85,7 +85,7 @@ fun RoutineEditorScreen(
                 item(key = day.id) {
                     var name by rememberSaveable(day.name) { mutableStateOf(day.name) }
                     var focus by rememberSaveable(day.focus) { mutableStateOf(day.focus.orEmpty()) }
-                    GroupCard(Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.primaryContainer) {
+                    GroupCard(Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         OutlinedTextField(
                             name,
                             { name = it.take(MAX_NAME) },

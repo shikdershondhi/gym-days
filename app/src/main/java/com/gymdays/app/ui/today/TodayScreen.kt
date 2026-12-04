@@ -130,7 +130,7 @@ private fun Summary(
             Text(ui.routineName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (ui.cycleOver) {
-            GroupCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
+            GroupCard(Modifier.fillMaxWidth()) {
                 Text("${ui.cycleWeeks} weeks done! Start a new cycle?", style = MaterialTheme.typography.titleMedium)
                 PrimaryButton("Start new cycle", { ui.routineId?.let(vm::startCycle) }, Modifier.fillMaxWidth())
                 SecondaryButton("Switch routine", routines, Modifier.fillMaxWidth())
