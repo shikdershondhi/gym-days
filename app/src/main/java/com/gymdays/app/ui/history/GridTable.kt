@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -117,7 +118,7 @@ private fun TableRow(
                 .width(NAME_WIDTH)
                 .defaultMinSize(minHeight = ROW_HEIGHT)
                 .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant))
-                .background(MaterialTheme.colorScheme.surface)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         Column(
             (if (labelClick != null) frozen.clickable(onClick = labelClick) else frozen)
                 .semantics {
@@ -142,11 +143,19 @@ private fun Cell(
     description: String? = null,
     click: (() -> Unit)? = null,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val fill =
+        when {
+            bold -> colors.surfaceContainerHigh
+            click != null && text.isNotEmpty() -> colors.primaryContainer.copy(alpha = 0.4f)
+            else -> Color.Transparent
+        }
     val base =
         Modifier
             .width(width)
             .defaultMinSize(minHeight = ROW_HEIGHT)
-            .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant))
+            .background(fill)
+            .border(BorderStroke(0.5.dp, colors.outlineVariant))
     Box(
         (if (click != null) base.clickable(onClick = click) else base)
             .semantics {
