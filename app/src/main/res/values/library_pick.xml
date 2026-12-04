@@ -1,0 +1,11 @@
+<resources>
+    <string name="search_exercises">Search exercises</string>
+    <string name="create_custom">Can\'t find it? Create custom exercise</string>
+    <string name="custom_cues">Cues</string>
+    <string name="custom_video">YouTube video link</string>
+    <string name="photo_number">Photo %1$d</string>
+    <string name="remove_photo">Remove photo %1$d</string>
+    <string name="pick_photo">Choose photo</string>
+    <string name="capture_photo">Take photo</string>
+    <string name="photo_failed">Could not read this photo. Choose another image or try again.</string>
+</resources>

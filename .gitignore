@@ -1,0 +1,17 @@
+.superpowers/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.jks
+*.keystore
+keystore.properties
+local.properties
+*.apk
+*.aab
+/*.pdf
+/*.jpg

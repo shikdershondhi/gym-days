@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Gym Days</string>
+    <string name="today">Today</string>
+    <string name="routines">Routines</string>
+    <string name="history">History</string>
+    <string name="profile">Profile</string>
+    <string name="placeholder">%1$s placeholder</string>
+</resources>
