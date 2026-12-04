@@ -1,6 +1,7 @@
 package com.gymdays.app.ui.components
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,3 +27,11 @@ fun StatChip(
         Text(text, Modifier.padding(horizontal = 12.dp, vertical = Spacing.xs), style = MaterialTheme.typography.labelLarge)
     }
 }
+
+/** Selected filter chips fill with the lime container instead of the default secondary one. */
+@Composable
+fun selectableChipColors() =
+    FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    )
