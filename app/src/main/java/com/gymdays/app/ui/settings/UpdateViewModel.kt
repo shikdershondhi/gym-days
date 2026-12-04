@@ -58,6 +58,14 @@ internal class UpdateViewModel
         val state = mutableState.asStateFlow()
         private var work: Job? = null
 
+        fun dismiss() {
+            when (mutableState.value) {
+                UpdateState.UpToDate, is UpdateState.Available, is UpdateState.Ready, is UpdateState.Error ->
+                    mutableState.value = UpdateState.Idle
+                else -> Unit
+            }
+        }
+
         fun check() {
             if (work?.isActive == true) return
             mutableState.value = UpdateState.Checking

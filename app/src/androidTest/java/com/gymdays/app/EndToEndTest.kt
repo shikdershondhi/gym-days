@@ -122,6 +122,8 @@ class EndToEndTest {
             date(first, today)
             click("Day 2")
             finish(10)
+            click("Settings")
+            node("App settings").assertIsDisplayed()
             click("History")
             node("40 kg").assertIsDisplayed()
             compose.onNodeWithContentDescription("Week 1, Incline Machine Chest Press: 40 kg").assertExists()

@@ -52,7 +52,6 @@ import com.gymdays.app.domain.WeightUnit
 import com.gymdays.app.ui.components.GroupCard
 import com.gymdays.app.ui.components.PrimaryButton
 import com.gymdays.app.ui.components.ScrollingScreen
-import com.gymdays.app.ui.components.SecondaryButton
 import com.gymdays.app.ui.components.SectionHeader
 import com.gymdays.app.ui.theme.Spacing
 import kotlinx.coroutines.CancellationException
@@ -82,10 +81,7 @@ fun UnitChoice(
 }
 
 @Composable
-fun ProfileScreen(
-    vm: ProfileViewModel,
-    settings: () -> Unit,
-) {
+fun ProfileScreen(vm: ProfileViewModel) {
     val profile = vm.profile.collectAsState(null).value ?: return
     val scope = rememberCoroutineScope()
     val heightFocus = remember { FocusRequester() }
@@ -100,6 +96,7 @@ fun ProfileScreen(
             stringResource(R.string.routines),
             stringResource(R.string.history),
             stringResource(R.string.profile),
+            stringResource(R.string.settings),
         )
     val title =
         when {
@@ -108,7 +105,7 @@ fun ProfileScreen(
             else -> profile.displayName
         }
 
-    ScrollingScreen(title, action = { SecondaryButton("Settings", settings) }) {
+    ScrollingScreen(title) {
         ProfileAvatar(profile, vm::photo)
         SectionHeader("Body weight")
         BodyWeightCard(vm, profile.unit, profile.heightCm) {

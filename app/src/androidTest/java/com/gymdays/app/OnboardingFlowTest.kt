@@ -23,10 +23,12 @@ class OnboardingFlowTest {
         runBlocking { context.profileStore.edit { it.remove(booleanPreferencesKey("onboarded")) } }
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntil(10000) { compose.onAllNodesWithText("Start").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Settings").assertDoesNotExist()
             compose.onNodeWithText("Start").performClick()
             compose.waitUntil(10000) { compose.onAllNodesWithText("Day 1").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Day 1").assertIsDisplayed()
             compose.onNodeWithText("Day 2").assertIsDisplayed()
+            compose.onNodeWithText("Settings").assertIsDisplayed()
         }
     }
 }

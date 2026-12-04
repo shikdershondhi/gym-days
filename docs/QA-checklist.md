@@ -16,10 +16,10 @@ Use a disposable test profile and synthetic workout data for these checks.
 
 ## In-app updates
 
-- [ ] In Settings > About, tap **Check for updates** on the latest build and confirm it shows the installed version. Repeat offline and confirm the error offers **Retry**.
-- [ ] On an older build signed with the same key as a newer test release, check for updates and confirm the new version and abbreviated release notes fit on a compact phone. Rotate while checking and downloading. Confirm the state persists.
-- [ ] Cancel a download after progress starts, then retry. Confirm cancellation returns to the available update and no partial APK appears in the update cache.
-- [ ] With synthetic release responses, verify a missing APK or checksum shows **No installable update found**. Try a malformed checksum and a mismatched APK. Confirm each is rejected before the installer can open.
+- [ ] In Settings > About, tap **Check for updates** on the latest build. Confirm the **You're up to date** dialog shows the installed version and **OK** dismisses it. Repeat offline and confirm the error dialog offers **Retry** and **Close**.
+- [ ] On an older build signed with the same key as a newer test release, confirm the **Update available** dialog shows the new version and scrollable release notes on a compact phone. Tap **Later** to dismiss it, then check again. Rotate while checking and downloading and confirm the state persists.
+- [ ] Tap outside the download dialog and confirm it stays open. Tap **Cancel** after progress starts, then retry. Confirm cancellation returns to the available update dialog and no partial APK appears in the update cache.
+- [ ] With synthetic release responses, verify a missing APK or checksum shows **No installable update found** in an error dialog. Try a malformed checksum and a mismatched APK. Confirm each is rejected before the installer can open.
 - [ ] With `REQUEST_INSTALL_PACKAGES` approval disabled for Gym Days, verify **Install update** shows the permission explanation and opens Android’s settings for Gym Days. After granting approval, return and tap **Install update** to open the installer. Cancel once, then confirm the installation on retry. Check that the app version changes and the synthetic workout data survives.
 
 ## Visual pass: UI redesign

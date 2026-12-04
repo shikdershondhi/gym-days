@@ -113,6 +113,7 @@ private val tabs =
         Tab(Routes.ROUTINES, R.string.routines, R.drawable.ic_routines),
         Tab(Routes.HISTORY, R.string.history, R.drawable.ic_history),
         Tab(Routes.PROFILE, R.string.profile, R.drawable.ic_profile),
+        Tab(Routes.SETTINGS, R.string.settings, R.drawable.ic_settings),
     )
 
 @Composable
@@ -326,7 +327,7 @@ fun GymDaysNavHost(
                 composable(Routes.PROFILE) {
                     val activity = checkNotNull(LocalActivity.current) as ComponentActivity
                     val vm: ProfileViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
-                    ProfileScreen(vm) { controller.navigate(Routes.SETTINGS) }
+                    ProfileScreen(vm)
                 }
                 composable(Routes.SETTINGS) {
                     val activity = checkNotNull(LocalActivity.current) as ComponentActivity

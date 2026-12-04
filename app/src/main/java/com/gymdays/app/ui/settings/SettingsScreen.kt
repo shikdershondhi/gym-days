@@ -56,7 +56,7 @@ internal fun SettingsScreen(
                 }
         }
     }
-    ScrollingScreen("Settings") {
+    ScrollingScreen("App settings") {
         SectionHeader("Appearance")
         GroupCard(Modifier.fillMaxWidth()) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -97,6 +97,7 @@ internal fun SettingsScreen(
         SectionHeader("About")
         GroupCard(Modifier.fillMaxWidth()) {
             SecondaryButton("Licenses & credits", licenses, Modifier.fillMaxWidth())
+            UpdateSection(updateVm)
             Text(
                 "Version ${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.bodyMedium,
@@ -110,7 +111,6 @@ internal fun SettingsScreen(
                 )
                 Text(stringResource(R.string.creator_name), style = MaterialTheme.typography.labelLarge)
             }
-            UpdateSection(updateVm)
         }
     }
 }
