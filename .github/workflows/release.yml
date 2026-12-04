@@ -1,0 +1,63 @@
+name: Release
+
+# Runs only when the owner pushes a version tag such as v1.0.0.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub Release and upload assets
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GYMDAYS_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64}" ]; then
+            echo "::error::Secret GYMDAYS_KEYSTORE_BASE64 is not set. See docs/RELEASING.md."
+            exit 1
+          fi
+          printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/gymdays-release.jks"
+          chmod 600 "${RUNNER_TEMP}/gymdays-release.jks"
+
+      - name: Test and build signed release APK
+        env:
+          GYMDAYS_KEYSTORE_PATH: ${{ runner.temp }}/gymdays-release.jks
+          GYMDAYS_KEYSTORE_PASSWORD: ${{ secrets.GYMDAYS_KEYSTORE_PASSWORD }}
+          GYMDAYS_KEY_ALIAS: ${{ secrets.GYMDAYS_KEY_ALIAS }}
+          GYMDAYS_KEY_PASSWORD: ${{ secrets.GYMDAYS_KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest assembleRelease
+
+      - name: Name the APK and write its SHA-256
+        run: |
+          set -euo pipefail
+          apk="gym-days-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "${apk}"
+          sha256sum "${apk}" > "${apk}.sha256"
+          cat "${apk}.sha256"
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/gymdays-release.jks"
+
+      # Third-party action (MIT), pinned to the commit of tag v3.0.5.
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
+        with:
+          files: |
+            gym-days-${{ github.ref_name }}.apk
+            gym-days-${{ github.ref_name }}.apk.sha256
+          generate_release_notes: true

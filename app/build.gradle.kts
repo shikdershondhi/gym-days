@@ -20,6 +20,34 @@ android {
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Release signing is applied only when all four env vars are set (CI release job or an
+    // owner's local shell). Otherwise assembleRelease yields an unsigned APK. Never hardcode secrets.
+    val releaseSigningEnv =
+        listOf(
+            "GYMDAYS_KEYSTORE_PATH",
+            "GYMDAYS_KEYSTORE_PASSWORD",
+            "GYMDAYS_KEY_ALIAS",
+            "GYMDAYS_KEY_PASSWORD",
+        ).associateWith { System.getenv(it) }
+    val releaseSigningReady = releaseSigningEnv.values.all { !it.isNullOrBlank() }
+    if (releaseSigningReady) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseSigningEnv.getValue("GYMDAYS_KEYSTORE_PATH")!!)
+            storePassword = releaseSigningEnv.getValue("GYMDAYS_KEYSTORE_PASSWORD")
+            keyAlias = releaseSigningEnv.getValue("GYMDAYS_KEY_ALIAS")
+            keyPassword = releaseSigningEnv.getValue("GYMDAYS_KEY_PASSWORD")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
     buildFeatures {
         buildConfig = true
         compose = true
