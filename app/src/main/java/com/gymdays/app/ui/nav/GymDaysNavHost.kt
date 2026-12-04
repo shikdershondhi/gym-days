@@ -7,6 +7,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -189,7 +190,7 @@ fun GymDaysNavHost(
             }
         },
     ) { padding ->
-        Row(Modifier.padding(padding)) {
+        Row(Modifier.padding(padding).consumeWindowInsets(padding)) {
             if (onboarded && !compact) {
                 // Scaffold's padding already clears the system bars, so the rail adds no insets of its own.
                 NavigationRail(windowInsets = WindowInsets(0)) {
