@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -146,17 +147,22 @@ private fun EntryCard(
             DoneToggle(row.done, "Mark ${row.name} done", "done-$index") { scope.launch { vm.toggle(row.entryId) } }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(row.name, style = MaterialTheme.typography.titleMedium)
-                StatChip(row.repsText ?: listOfNotNull(row.sets, row.reps).joinToString("×"))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    StatChip(
+                        row.repsText ?: listOfNotNull(row.sets, row.reps).joinToString("×"),
+                        Modifier.align(Alignment.CenterVertically),
+                    )
+                    SecondaryButton(
+                        weight ?: "Add weight",
+                        editWeight,
+                        Modifier.semantics { contentDescription = "Edit weight for ${row.name}, ${weight ?: "no weight yet"}" },
+                    )
+                }
             }
             IconButton(onClick = { guide(row.exerciseId) }, Modifier.semantics { contentDescription = "Guide for ${row.name}" }) {
                 Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
             }
         }
-        SecondaryButton(
-            weight ?: "Add weight",
-            editWeight,
-            Modifier.semantics { contentDescription = "Edit weight for ${row.name}, ${weight ?: "no weight yet"}" },
-        )
         NoteField(row.note, "Exercise note") { scope.launch { vm.setNote(row.entryId, it) } }
     }
 }
