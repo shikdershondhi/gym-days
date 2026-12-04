@@ -1,5 +1,6 @@
 package com.gymdays.app.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,9 +37,12 @@ fun ExerciseImage(
         loading = { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() } },
         error = {
             Box(
-                Modifier.fillMaxSize().semantics { this.contentDescription = "Image unavailable" },
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .semantics { this.contentDescription = "Image unavailable" },
                 Alignment.Center,
-            ) { Text("Image unavailable", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ) { Text("Image unavailable", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
         },
     )
 }
