@@ -9,6 +9,7 @@ fun GymDaysTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
         typography = GymDaysTypography,
+        shapes = GymDaysShapes,
         content = content,
     )
 }
